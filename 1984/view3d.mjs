@@ -99,6 +99,28 @@ export function fitScreen(mesh, videoW, videoH) {
   return fit;
 }
 
+/**
+ * Which decoder a preload may take.
+ * The film on the glass stays. The film that is opening stays. Clips already held for the next seats stay.
+ * An empty decoder is used first. -1 means none is free, so the preload waits.
+ */
+export function spareReelSlot(active, srcs, keep, pending) {
+  const list = srcs || [];
+  let spare = -1;
+  for (let i = 0; i < list.length; i++) {
+    if (i === active) continue;
+    const src = list[i] || "";
+    if (!src) return i;
+    if (pending && src === pending) continue;
+    if (keep && keep.has(src)) continue;
+    if (spare < 0) spare = i;
+  }
+  if (spare >= 0) return spare;
+  if (keep || pending) return -1;
+  for (let i = 0; i < list.length; i++) if (i !== active) return i;
+  return list.length ? 0 : -1;
+}
+
 /** Eye in the back-row seat at x −1.15, looking toward the screen on −z. */
 export const CINEMA_EYE = Object.freeze({ x: -1.15, y: 1.12, z: 1.62 });
 /** Screen center. The seat faces this, local −z, world −z. */
@@ -4697,6 +4719,7 @@ function buildCinemaRoom(maps) {
     if (slots.length) {
       let active = 0;
       let generation = 0;
+      let pendingSrc = "";
       reel.reelMaps = slots.map((slot) => slot.map);
       reel.video = slots[0].el;
       reel.videoMap = slots[0].map;
@@ -4712,20 +4735,12 @@ function buildCinemaRoom(maps) {
         }
         return -1;
       };
-      const idleSlot = (keep) => {
-        let spare = -1;
-        for (let i = 0; i < slots.length; i++) {
-          if (i === active) continue;
-          const src = slots[i].el.getAttribute("src") || "";
-          if (!src) return i;
-          if (keep && keep.has(src)) continue;
-          if (spare < 0) spare = i;
-        }
-        if (spare >= 0) return spare;
-        if (keep) return -1;
-        for (let i = 0; i < slots.length; i++) if (i !== active) return i;
-        return 0;
-      };
+      const idleSlot = (keep) => spareReelSlot(
+        active,
+        slots.map((slot) => slot.el.getAttribute("src") || ""),
+        keep,
+        pendingSrc,
+      );
       const take = (index, gen) => {
         if (gen !== generation) return null;
         const next = slots[index];
@@ -4756,6 +4771,7 @@ function buildCinemaRoom(maps) {
       };
       reel.clearReels = () => {
         generation += 1;
+        pendingSrc = "";
         for (const slot of slots) {
           slot.el.onloadeddata = null;
           slot.el.onerror = null;
@@ -4773,16 +4789,25 @@ function buildCinemaRoom(maps) {
       };
       reel.cue = (src) => {
         const gen = ++generation;
-        if (!src) return Promise.resolve(null);
+        if (!src) {
+          pendingSrc = "";
+          return Promise.resolve(null);
+        }
         const have = slotOf(src);
-        if (have >= 0 && slots[have].el.readyState >= 2) return Promise.resolve(take(have, gen));
+        if (have >= 0 && slots[have].el.readyState >= 2) {
+          if (pendingSrc === src) pendingSrc = "";
+          return Promise.resolve(take(have, gen));
+        }
         const index = have >= 0 ? have : idleSlot(null);
         const next = slots[index];
+        if (!next) return Promise.resolve(null);
+        pendingSrc = src;
         return new Promise((resolve) => {
           let settled = false;
           const done = (ok) => {
             if (settled) return;
             settled = true;
+            if (pendingSrc === src) pendingSrc = "";
             resolve(ok ? take(index, gen) : null);
           };
           next.el.onloadeddata = () => done(true);

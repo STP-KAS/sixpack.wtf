@@ -28,7 +28,7 @@ import {
   scanNotes,
 } from "./olaf-pool.mjs?v=1";
 import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
-import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=82";
+import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=83";
 import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=7";
 const TUNNEL = "https://schools-portrait-dealtime-forestry.trycloudflare.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
@@ -1840,9 +1840,9 @@ function playReelAt(index, paint) {
     bindReel();
     const pending = video.play();
     if (pending && pending.catch) pending.catch(() => { if (play) play.hidden = false; });
+    warmAhead(index);
   };
   const opening = worldView && worldView.cueCinema ? worldView.cueCinema(clip.src) : null;
-  warmAhead(index);
   if (paint) paintShow();
   else {
     const now = document.getElementById("show-now");
@@ -1869,10 +1869,10 @@ function primeReel() {
     fitReel(video, clip);
     const pending = video.play();
     if (pending && pending.catch) pending.catch(() => {});
+    warmAhead(0);
   };
   if (worldView && worldView.cueCinema) {
     worldView.cueCinema(clip.src).then(arm);
-    warmAhead(0);
     return;
   }
   const video = reelVideo();
@@ -1956,8 +1956,9 @@ function bindReel() {
   if (!video || video.dataset.bound) return;
   video.dataset.bound = "1";
   let reelErrors = 0;
+  const clipNow = () => REELS[state.reelAt];
   video.addEventListener("ended", () => {
-    if (!state.watching) return;
+    if (!state.watching || reelVideo() !== video) return;
     reelErrors = 0;
     const next = reelStep(state.reelAt, REELS.length, 1);
     if (next === 0) say("The reel starts again.");
@@ -1966,6 +1967,9 @@ function bindReel() {
   video.addEventListener("error", () => {
     if (!state.watching) return;
     if (video.error && video.error.code === 1) return;
+    const clip = clipNow();
+    const src = video.getAttribute("src") || "";
+    if (reelVideo() !== video && (!clip || src !== clip.src)) return;
     reelErrors += 1;
     if (reelErrors >= REELS.length) {
       say("This film did not start.", true);
@@ -1976,12 +1980,14 @@ function bindReel() {
     playReelAt(reelStep(state.reelAt, REELS.length, 1));
   });
   video.addEventListener("playing", () => {
+    if (reelVideo() !== video) return;
     reelErrors = 0;
     const play = document.getElementById("show-play");
     if (play) play.hidden = true;
   });
   video.addEventListener("loadedmetadata", () => {
-    const clip = REELS[state.reelAt];
+    if (reelVideo() !== video) return;
+    const clip = clipNow();
     if (!clip || video.getAttribute("src") !== clip.src) return;
     if (video.videoWidth > 0 && video.videoHeight > 0) fitReel(video, clip);
   });
