@@ -23,9 +23,7 @@
     overlay.innerHTML =
       '<div class="intro-card">' +
       '<p id="intro-title" class="intro-title">“Talent hits a target no one else can hit. Genius hits a target no one else can see.”<br><cite>Arthur Schopenhauer</cite></p>' +
-      '<video class="intro-video" controls playsinline webkit-playsinline preload="metadata" poster="kaspa-explained.jpg">' +
-      '<source src="kaspa-explained.mp4" type="video/mp4">' +
-      "</video>" +
+      '<video class="intro-video" controls playsinline webkit-playsinline preload="none"></video>' +
       '<div class="intro-copy">' +
       "<p>-Bitcoin started as proof of work: scarce money, and ownership that does not depend on who already holds the coins.</p>" +
       "<p>-Proof of stake replaced that work with capital. That is a different system.</p>" +
@@ -39,6 +37,22 @@
 
   const video = overlay.querySelector("video");
   const proceed = overlay.querySelector(".intro-proceed");
+  const film = "kaspa-explained.mp4?v=2";
+  if (video) {
+    if (!video.poster) video.poster = "kaspa-explained.jpg?v=2";
+    video.preload = "auto";
+    video.muted = false;
+    video.volume = 1;
+    if ((video.getAttribute("src") || "").indexOf(film) === -1) {
+      const start = function () {
+        const pending = video.play();
+        if (pending && pending.catch) pending.catch(function () {});
+      };
+      video.addEventListener("canplay", start, { once: true });
+      video.src = film;
+      start();
+    }
+  }
 
   function stopVideo() {
     if (!video) return;
