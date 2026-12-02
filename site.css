@@ -293,6 +293,32 @@ iframe.pos {
 
 html.intro-done #intro { display: none; }
 body.intro-open { overflow: hidden; }
+.disc-note {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 120;
+  max-width: min(28rem, calc(100vw - 24px));
+  text-align: right;
+}
+.disc-note button {
+  font: 28px/1.2 Georgia, "Times New Roman", serif;
+  color: #111;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 999px;
+  padding: 14px 28px;
+  cursor: pointer;
+}
+.disc-note p {
+  margin: 8px 0 0;
+  font: 13px/1.4 Georgia, "Times New Roman", serif;
+  color: #111;
+  background: #fff;
+  border: 1px solid #111;
+  padding: 8px 10px;
+  text-align: left;
+}
 .intro {
   position: fixed;
   inset: 0;
@@ -300,7 +326,7 @@ body.intro-open { overflow: hidden; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  padding: max(5.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   overflow: auto;
   background: rgba(0, 0, 0, 0.55);
   cursor: pointer;

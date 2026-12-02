@@ -49,4 +49,18 @@
     if (file === "help.html") load(root + "sources.js?v=42");
     if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html") load(root + "intro.js?v=18");
   }
+
+  if (!document.getElementById("disc")) {
+    const note = document.createElement("div");
+    note.className = "disc-note";
+    note.innerHTML = '<button type="button" id="disc" aria-expanded="false" aria-controls="disc-line">Disclaimer</button><p id="disc-line" hidden>Programmable high frequency proof of work. Publicly available. Use at will. Monthly subscription cost, zero. Purchase license cost, zero. Other possible costs or charges: also zero.</p>';
+    document.body.appendChild(note);
+    const btn = document.getElementById("disc");
+    const line = document.getElementById("disc-line");
+    btn.addEventListener("click", function () {
+      const open = line.hidden;
+      line.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
 })();
