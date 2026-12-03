@@ -1837,6 +1837,7 @@ function playReelAt(index, paint) {
     }
     fitReel(video, clip);
     video.muted = false;
+    try { video.currentTime = 0; } catch (err) { /* the file may still be opening */ }
     bindReel();
     const pending = video.play();
     if (pending && pending.catch) pending.catch(() => { if (play) play.hidden = false; });
@@ -1953,46 +1954,48 @@ function buyReel() {
 
 function bindReel() {
   const video = reelVideo();
-  if (!video || video.dataset.bound) return;
-  video.dataset.bound = "1";
-  let reelErrors = 0;
-  const clipNow = () => REELS[state.reelAt];
-  video.addEventListener("ended", () => {
-    if (!state.watching || reelVideo() !== video) return;
-    reelErrors = 0;
-    const next = reelStep(state.reelAt, REELS.length, 1);
-    if (next === 0) say("The reel starts again.");
-    playReelAt(next);
-  });
-  video.addEventListener("error", () => {
-    if (!state.watching) return;
-    if (video.error && video.error.code === 1) return;
-    const clip = clipNow();
-    const src = video.getAttribute("src") || "";
-    if (reelVideo() !== video && (!clip || src !== clip.src)) return;
-    reelErrors += 1;
-    if (reelErrors >= REELS.length) {
-      say("This film did not start.", true);
+  if (video && !video.dataset.bound) {
+    video.dataset.bound = "1";
+    let reelErrors = 0;
+    const clipNow = () => REELS[state.reelAt];
+    video.addEventListener("ended", () => {
+      if (!state.watching || reelVideo() !== video) return;
+      reelErrors = 0;
+      const next = reelStep(state.reelAt, REELS.length, 1);
+      if (next === 0) say("The reel starts again.");
+      playReelAt(next);
+    });
+    video.addEventListener("error", () => {
+      if (!state.watching) return;
+      if (video.error && video.error.code === 1) return;
+      const clip = clipNow();
+      const src = video.getAttribute("src") || "";
+      if (reelVideo() !== video && (!clip || src !== clip.src)) return;
+      reelErrors += 1;
+      if (reelErrors >= REELS.length) {
+        say("This film did not start.", true);
+        const play = document.getElementById("show-play");
+        if (play) play.hidden = false;
+        return;
+      }
+      playReelAt(reelStep(state.reelAt, REELS.length, 1));
+    });
+    video.addEventListener("playing", () => {
+      if (reelVideo() !== video) return;
+      reelErrors = 0;
       const play = document.getElementById("show-play");
-      if (play) play.hidden = false;
-      return;
-    }
-    playReelAt(reelStep(state.reelAt, REELS.length, 1));
-  });
-  video.addEventListener("playing", () => {
-    if (reelVideo() !== video) return;
-    reelErrors = 0;
-    const play = document.getElementById("show-play");
-    if (play) play.hidden = true;
-  });
-  video.addEventListener("loadedmetadata", () => {
-    if (reelVideo() !== video) return;
-    const clip = clipNow();
-    if (!clip || video.getAttribute("src") !== clip.src) return;
-    if (video.videoWidth > 0 && video.videoHeight > 0) fitReel(video, clip);
-  });
+      if (play) play.hidden = true;
+    });
+    video.addEventListener("loadedmetadata", () => {
+      if (reelVideo() !== video) return;
+      const clip = clipNow();
+      if (!clip || video.getAttribute("src") !== clip.src) return;
+      if (video.videoWidth > 0 && video.videoHeight > 0) fitReel(video, clip);
+    });
+  }
   const card = document.getElementById("show");
-  if (!card) return;
+  if (!card || card.dataset.reelBound) return;
+  card.dataset.reelBound = "1";
   card.addEventListener("click", (ev) => {
     if (ev.target.closest("#show-snacks-close")) {
       state.snacksOpen = false;
