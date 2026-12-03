@@ -319,6 +319,7 @@ body.intro-open { overflow: hidden; }
   padding: 8px 10px;
   text-align: left;
 }
+nav.tabs a.disc-tab { display: none; }
 .intro {
   position: fixed;
   inset: 0;
@@ -376,7 +377,12 @@ body.intro-open { overflow: hidden; }
   cursor: pointer;
 }
 @media (max-width: 700px) {
-  .intro { align-items: flex-start; }
+  .disc-note { display: none; }
+  nav.tabs a.disc-tab { display: inline-block; }
+  .intro {
+    align-items: flex-start;
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
   .intro-proceed { width: 100%; }
 }
 .intro-proceed:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }

@@ -13,6 +13,7 @@
     { href: "revisited.html", files: ["revisited.html"], label: "1984 revisited" },
     { href: "grok.html", files: ["grok.html"], label: "SI helpdesk" },
     { href: "help.html", files: ["help.html"], label: "Help" },
+    { href: "disclaimer.html", files: ["disclaimer.html"], label: "Disclaimer", mobile: true },
   ];
   function paint() {
     const hash = (location.hash || "").toLowerCase();
@@ -29,6 +30,7 @@
           ? item.hash === hash && item.files.includes(file)
           : item.files.includes(file) && !hashed;
         if (on) a.className = "on";
+        if (item.mobile) a.classList.add("disc-tab");
         nav.append(a);
       }
     }
