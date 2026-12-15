@@ -26,13 +26,16 @@ import {
 import { burnNotes, cleanPool, depositNote, emptyPool, moveNotes } from "./olaf-pool.mjs";
 import { kusdHolding } from "./kusd.mjs";
 import {
+  cancelOpen,
   creditShares,
   debitShares,
+  fillOpen,
   paperById,
   paperHolding,
   publicPaper,
   quoteCents,
   recordFill,
+  recordOpen,
   stepQuote,
 } from "./paper.mjs";
 import { chainPublic } from "./peg-book.mjs";
@@ -1160,6 +1163,151 @@ export function applyPaperTransfer(state, input, now) {
       receipt,
       account: publicAccount(next, address),
       toAccount: publicAccount(next, to),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperOpen(state, input, now) {
+  const address = assertTestnet(input.address);
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const shares = BigInt(input.shares);
+  if (shares <= 0n) throw new Error("Type a share count above zero.");
+  if (input.rail !== "poc" && input.rail !== "kusdt") {
+    throw new Error("Open escrow with POCencept or KUSDT. tKAS stays a buy rail on this desk.");
+  }
+  const peek = ensure(clone(state), address);
+  const quote = quoteCents(state, row.id);
+  const cents = quote * shares;
+  const today = dayKey(now);
+  const gate = checkRules(peek, { shop: "paper", rail: input.rail, cents, confirmed: !!input.confirmed }, today);
+  if (gate.needsConfirm) {
+    return {
+      state,
+      result: {
+        ok: false,
+        needsConfirm: true,
+        cents: String(cents),
+        error: "This is over your confirm line. Confirm it to pay.",
+      },
+    };
+  }
+  const next = clone(state);
+  const account = ensure(next, address);
+  if (input.rail === "kusdt" && account.kusdtFrozen) {
+    throw new Error("KUSDT is frozen on this address. POCencept and tKAS are not.");
+  }
+  const prepaid = bi(input.prepaidCents || 0);
+  if (prepaid < 0n || prepaid > cents) throw new Error("The covenant part does not match this price.");
+  const due = cents - prepaid;
+  if (due > 0n) takeToken(account, input.rail, due);
+  const sompi = bi(input.chainSompi || 0);
+  const txid = input.chainTxid || "";
+  bumpSpent(account, today, cents);
+  const escrowId = recordOpen(next, {
+    address,
+    paper: row.id,
+    shares: String(shares),
+    cents: String(cents),
+    rail: input.rail,
+  });
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-open",
+    shop: "paper",
+    sku: row.id,
+    rail: input.rail,
+    cents,
+    sompi,
+    txid,
+    note: "Quill's Paper · " + row.ticker + " × " + String(shares) + " · Argent Floor.open escrow. Testnet paper. Not a security.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      peg: prepaid > 0n,
+      filled: false,
+      live: 1,
+      escrow: escrowId,
+      paper: row.id,
+      ticker: row.ticker,
+      shares: String(shares),
+      cents: String(cents),
+      quote: String(quote),
+      receipt,
+      account: publicAccount(next, address),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperFill(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  ensure(next, address);
+  const row = fillOpen(next, input.escrow, address);
+  const paper = paperById(row.paper);
+  const account = ensure(next, address);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-fill",
+    shop: "paper",
+    sku: row.paper,
+    rail: row.rail,
+    cents: bi(row.cents),
+    note: "Quill's Paper · " + (paper ? paper.ticker : row.paper) + " × " + row.shares + " · Argent Paper.fill. Testnet paper. Not a security.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      filled: true,
+      live: 2,
+      escrow: String(row.id),
+      paper: row.paper,
+      ticker: paper ? paper.ticker : row.paper,
+      shares: row.shares,
+      cents: row.cents,
+      receipt,
+      account: publicAccount(next, address),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperCancel(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const row = cancelOpen(next, input.escrow, address);
+  const paper = paperById(row.paper);
+  if (row.rail === "poc" || row.rail === "kusdt") {
+    creditToken(account, row.rail, bi(row.cents));
+  }
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-cancel",
+    shop: "paper",
+    sku: row.paper,
+    rail: row.rail,
+    cents: bi(row.cents),
+    note: "Quill's Paper · " + (paper ? paper.ticker : row.paper) + " × " + row.shares + " · Argent Paper.cancel. Testnet paper. Not a security.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      filled: false,
+      live: 0,
+      escrow: String(row.id),
+      paper: row.paper,
+      ticker: paper ? paper.ticker : row.paper,
+      shares: row.shares,
+      cents: row.cents,
+      receipt,
+      account: publicAccount(next, address),
       book: publicPaper(next),
     },
   };

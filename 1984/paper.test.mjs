@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   applyPaperBuy,
+  applyPaperCancel,
+  applyPaperFill,
+  applyPaperOpen,
   applyPaperQuote,
   applyPaperSell,
   applyPaperTransfer,
@@ -150,6 +153,67 @@ test("Paper.transfer moves shares and leaves supply put", () => {
   );
 });
 
+test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share", () => {
+  let state = applyPractice(freshState(), { address: USER }, NOW).state;
+  const opened = applyPaperOpen(
+    state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  assert.equal(opened.result.ok, true);
+  assert.equal(opened.result.filled, false);
+  assert.equal(opened.result.live, 1);
+  assert.equal(publicAccount(opened.state, USER).paper.hash, "0");
+  assert.equal(publicPaper(opened.state).papers.find((row) => row.id === "hash").supply, "0");
+  assert.equal(publicPaper(opened.state).escrows.length, 1);
+  assert.equal(publicPaper(opened.state).escrows[0].ticker, "HASH");
+  assert.equal(publicAccount(opened.state, USER).poc, "1975");
+  const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(cancelled.result.ok, true);
+  assert.equal(publicAccount(cancelled.state, USER).poc, "2000");
+  assert.equal(publicPaper(cancelled.state).papers.find((row) => row.id === "hash").supply, "0");
+  assert.equal(publicPaper(cancelled.state).escrows.length, 0);
+  const again = applyPaperOpen(
+    cancelled.state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  const filled = applyPaperFill(again.state, { address: USER, escrow: again.result.escrow }, NOW);
+  assert.equal(filled.result.filled, true);
+  assert.equal(publicAccount(filled.state, USER).paper.hash, "1");
+  assert.equal(publicPaper(filled.state).papers.find((row) => row.id === "hash").supply, "1");
+  assert.equal(publicPaper(filled.state).escrows.length, 0);
+  assert.throws(
+    () => applyPaperCancel(filled.state, { address: USER, escrow: again.result.escrow }, NOW),
+    /redeemed, not cancelled/
+  );
+});
+
+test("Floor.open spends prepaid covenant cents without a practice purse", () => {
+  assert.throws(
+    () =>
+      applyPaperOpen(
+        freshState(),
+        { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+        NOW
+      ),
+    /Not enough POCencept/
+  );
+  const opened = applyPaperOpen(
+    freshState(),
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true, prepaidCents: 25n },
+    NOW
+  );
+  assert.equal(opened.result.ok, true);
+  assert.equal(opened.result.peg, true);
+  assert.equal(opened.result.filled, false);
+  assert.equal(opened.result.live, 1);
+  assert.equal(publicAccount(opened.state, USER).paper.hash, "0");
+  assert.equal(publicAccount(opened.state, USER).poc, "0");
+  const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(publicAccount(cancelled.state, USER).poc, "25");
+});
+
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
   const { svc } = desk();
   const purse = await post(svc, "/api/1984/practice", {});
@@ -169,6 +233,16 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   assert.match(over.body.error, /25 percent/);
   const quoted = applyPaperQuote(freshState(), { paper: "bps", cents: "12" });
   assert.equal(quoted.result.cents, "12");
+  const opened = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
+  assert.equal(opened.status, 200);
+  assert.equal(opened.body.filled, false);
+  const cancelled = await post(svc, "/api/1984/paper/cancel", { escrow: opened.body.escrow });
+  assert.equal(cancelled.status, 200);
+  const opened2 = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
+  const filled = await post(svc, "/api/1984/paper/fill", { escrow: opened2.body.escrow });
+  assert.equal(filled.status, 200);
+  assert.equal(filled.body.filled, true);
+  assert.equal(filled.body.ticker, "DAG");
 });
 
 test("the paper desk answers on the till and takes practice POCencept", async () => {

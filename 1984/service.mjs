@@ -31,6 +31,9 @@ import {
   applyPaperSell,
   applyPaperTransfer,
   applyPaperQuote,
+  applyPaperOpen,
+  applyPaperFill,
+  applyPaperCancel,
   applyStreamBuy,
   applyToken,
   ensureOlaf,
@@ -542,6 +545,15 @@ export function create1984Service(deps) {
     if (pathname === "/api/1984/guest/paper/quote") {
       return await quotePaper(body);
     }
+    if (pathname === "/api/1984/guest/paper/open") {
+      return await openPaper(address, body);
+    }
+    if (pathname === "/api/1984/guest/paper/fill") {
+      return await fillPaper(address, body);
+    }
+    if (pathname === "/api/1984/guest/paper/cancel") {
+      return await cancelPaper(address, body);
+    }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
 
@@ -815,6 +827,89 @@ export function create1984Service(deps) {
   async function quotePaper(body) {
     return await queue(async () => {
       const out = applyPaperQuote(state, { paper: body.paper, cents: body.cents });
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function openPaper(address, body) {
+    const row = paperById(body && body.paper);
+    if (!row) throw new Error("That paper is not on this floor.");
+    const shares = BigInt(body && body.shares);
+    if (shares <= 0n) throw new Error("Type a share count above zero.");
+    const rail = body && body.rail;
+    const now = deps.now();
+    const quote = await queue(async () => quoteCents(state, row.id));
+    const cents = quote * shares;
+    let prepaid = null;
+    if (rail === "poc" || rail === "kusdt") {
+      const gate = await queue(async () => {
+        const account = state.accounts[address.toLowerCase()] || { rules: {}, spentDay: "", spentCents: "0" };
+        return checkRules(account, { shop: "paper", rail, cents, confirmed: !!(body && body.confirmed) }, dayKey(now));
+      });
+      if (gate.needsConfirm) {
+        return {
+          status: 409,
+          body: { ok: false, needsConfirm: true, cents: String(cents), error: "This is over your confirm line. Confirm it to pay." },
+        };
+      }
+      prepaid = await chainRail(address.toLowerCase() + ":" + rail, () =>
+        settleSpend({
+          pegLock: deps.pegLock,
+          guests: deps.guests,
+          address,
+          token: body.token,
+          rail,
+          cents,
+          now,
+          water: false,
+          getState: () => state,
+          setState: (next) =>
+            queue(async () => {
+              state = typeof next === "function" ? next(state) : next;
+              deps.save(state);
+            }),
+        })
+      );
+    }
+    return await queue(async () => {
+      const out = applyPaperOpen(
+        state,
+        {
+          address,
+          paper: row.id,
+          shares: String(shares),
+          rail,
+          confirmed: !!(body && body.confirmed),
+          prepaidCents: prepaid && prepaid.prepaidCents,
+          chainSompi: prepaid && prepaid.chainSompi,
+          chainTxid: prepaid && prepaid.chainTxid,
+        },
+        now
+      );
+      if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
+      state = out.state;
+      deps.save(state);
+      return {
+        status: 200,
+        body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+      };
+    });
+  }
+
+  async function fillPaper(address, body) {
+    return await queue(async () => {
+      const out = applyPaperFill(state, { address, escrow: body.escrow }, deps.now());
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function cancelPaper(address, body) {
+    return await queue(async () => {
+      const out = applyPaperCancel(state, { address, escrow: body.escrow }, deps.now());
       state = out.state;
       deps.save(state);
       return { status: 200, body: out.result };
@@ -1427,6 +1522,15 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/paper/quote") {
           return await quotePaper(body);
+        }
+        if (pathname === "/api/1984/paper/open") {
+          return await openPaper(address, body);
+        }
+        if (pathname === "/api/1984/paper/fill") {
+          return await fillPaper(address, body);
+        }
+        if (pathname === "/api/1984/paper/cancel") {
+          return await cancelPaper(address, body);
         }
         if (pathname === "/api/1984/convert") {
           const usd = await price();

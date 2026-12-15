@@ -5480,6 +5480,7 @@ function paperFloor() {
       cents: String(row.cents),
       supply: "0",
     })),
+    escrows: [],
   };
 }
 
@@ -5515,6 +5516,17 @@ function paintPaper() {
       return '<button type="button" class="buy" data-paper-sell="' + id + '">' + esc(label) + "</button>";
     })
     .join("");
+  const openBtn = rail === "poc" || rail === "kusdt"
+    ? '<button type="button" class="buy" data-paper-open="' + esc(rail) + '">Open escrow ' + esc(chosen ? chosen.ticker : "HASH") + "</button>"
+    : "";
+  const mine = String((state.id && state.id.address) || "").toLowerCase();
+  const escrowRows = ((book.escrows || []).filter((row) => String(row.address || "").toLowerCase() === mine))
+    .map((row) =>
+      '<p class="fine">Escrow ' + esc(String(row.id)) + " · " + esc(row.ticker || row.paper) + " × " + esc(String(row.shares)) +
+      ' <button type="button" class="buy" data-paper-fill="' + esc(String(row.id)) + '">Fill</button>' +
+      ' <button type="button" class="buy" data-paper-cancel="' + esc(String(row.id)) + '">Cancel</button></p>'
+    )
+    .join("");
   panel.innerHTML =
     '<div class="dex"><div class="mint-desk">' +
     '<div class="swap-head"><h2>Paper</h2>' + placeActs('<button type="button" id="stall-close">Close</button>') + "</div>" +
@@ -5528,13 +5540,15 @@ function paintPaper() {
     "</div>" +
     '<p><strong>' + esc(chosen ? chosen.ticker : "HASH") + "</strong> " + esc(formatCents(due)) + " on this ledger · " + esc(kas) + "</p>" +
     '<button type="button" class="dex-go" data-paper-buy="' + esc(rail) + '">Buy ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
+    openBtn +
     buyKas +
+    escrowRows +
     '<div class="stall-acts">' + sellRails + "</div>" +
     '<div class="dex-box"><div class="dex-box-top"><span>Transfer to</span></div>' +
     '<input id="paper-to" class="dex-amt" spellcheck="false" autocomplete="off" placeholder="kaspatest:…" value="' + esc(paperTo) + '">' +
     "</div>" +
     '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
-    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
+    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel. Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
     "</div>" +
     '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
     "</div></div></div>";
@@ -5727,6 +5741,118 @@ async function transferPaper() {
     }
     punch("nod");
     say("Transferred " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ".");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
+async function openPaperEscrow(rail) {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  const book = paperFloor();
+  const chosen = (book.papers || []).find((row) => row.id === paperPick) || (book.papers || [])[0];
+  if (!chosen) {
+    say("That paper is not on this floor.", true);
+    return;
+  }
+  const shares = BigInt(paperShares || "1");
+  if (shares <= 0n) {
+    say("Type a share count above zero.", true);
+    return;
+  }
+  const pay = rail === "kusdt" ? "kusdt" : "poc";
+  spendBusy = true;
+  try {
+    const due = BigInt(chosen.cents || 0) * shares;
+    const agreed = await askOk("Open escrow for " + shares.toString() + " " + chosen.ticker + " at " + formatCents(due) + " " + (RAIL_NAMES[pay] || pay) + "? Argent Floor.open. Testnet paper. Not a security.");
+    if (!agreed) return;
+    paySlip({ title: "Paper", steps: ["Asking on this page", "Opening the escrow", "Waiting on fill", "Done"], index: 1, place: "paper", kind: "" });
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/open" : "/api/1984/paper/open";
+    const body = await post(path, {
+      token: guestToken(),
+      paper: chosen.id,
+      shares: String(shares),
+      rail: pay,
+      confirmed: true,
+    }, 90000);
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that escrow.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    paySlip({
+      title: "Escrow",
+      steps: ["Asking on this page", "Opening the escrow", "Waiting on fill", "Done"],
+      place: "paper",
+      tx: (body.txids && body.txids[0]) || (body.receipt && body.receipt.txid) || "",
+      receipt: body.receipt && body.receipt.id,
+      kind: body.peg ? payKind("covenant") : payKind("shop"),
+    });
+    punch("nod");
+    say("Quill opened escrow " + String(body.escrow) + " for " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Fill or cancel it. Testnet paper. Not a security.");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
+async function fillPaperEscrow(id) {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  spendBusy = true;
+  try {
+    const agreed = await askOk("Fill escrow " + String(id) + "? Argent Paper.fill. Testnet paper. Not a security.");
+    if (!agreed) return;
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/fill" : "/api/1984/paper/fill";
+    const body = await post(path, { token: guestToken(), escrow: id }, 90000);
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that fill.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    punch("nod");
+    say("Quill filled " + (body.ticker || "paper") + " × " + String(body.shares || "1") + ". Testnet paper. Not a security.");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
+async function cancelPaperEscrow(id) {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  spendBusy = true;
+  try {
+    const agreed = await askOk("Cancel escrow " + String(id) + "? Argent Paper.cancel refunds the till. Testnet paper. Not a security.");
+    if (!agreed) return;
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/cancel" : "/api/1984/paper/cancel";
+    const body = await post(path, { token: guestToken(), escrow: id }, 90000);
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that cancel.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    punch("nod");
+    say("Cancelled escrow " + String(body.escrow || id) + ". The till credited " + String(body.cents || "0") + " cents.");
     paintPaper();
     await refreshAccount();
   } finally {
@@ -7176,7 +7302,7 @@ panel.addEventListener("click", (ev) => {
   }
   if (state.mode === "paper") {
     const pick = ev.target.closest("[data-paper]");
-    if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]") && !ev.target.closest("[data-paper-transfer]")) {
+    if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]") && !ev.target.closest("[data-paper-transfer]") && !ev.target.closest("[data-paper-open]") && !ev.target.closest("[data-paper-fill]") && !ev.target.closest("[data-paper-cancel]")) {
       paperPick = pick.getAttribute("data-paper") || "hash";
       const sharesBox = document.getElementById("paper-shares");
       if (sharesBox) paperShares = sharesBox.value.trim() || "1";
@@ -7190,6 +7316,23 @@ panel.addEventListener("click", (ev) => {
       const sharesBox = document.getElementById("paper-shares");
       if (sharesBox) paperShares = sharesBox.value.trim() || "1";
       buyPaper(buy.getAttribute("data-paper-buy") || "poc").catch((err) => say((err && err.message) || "The floor refused that fill.", true));
+      return;
+    }
+    const open = ev.target.closest("[data-paper-open]");
+    if (open) {
+      const sharesBox = document.getElementById("paper-shares");
+      if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      openPaperEscrow(open.getAttribute("data-paper-open") || "poc").catch((err) => say((err && err.message) || "The floor refused that escrow.", true));
+      return;
+    }
+    const fill = ev.target.closest("[data-paper-fill]");
+    if (fill) {
+      fillPaperEscrow(fill.getAttribute("data-paper-fill") || "").catch((err) => say((err && err.message) || "The floor refused that fill.", true));
+      return;
+    }
+    const cancel = ev.target.closest("[data-paper-cancel]");
+    if (cancel) {
+      cancelPaperEscrow(cancel.getAttribute("data-paper-cancel") || "").catch((err) => say((err && err.message) || "The floor refused that cancel.", true));
       return;
     }
     const sell = ev.target.closest("[data-paper-sell]");

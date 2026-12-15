@@ -91,6 +91,18 @@ export function publicPaper(state) {
       seq: String((book.quotes[row.id] && book.quotes[row.id].seq) || "0"),
       supply: String(book.supply[row.id] || "0"),
     })),
+    escrows: Object.values(book.escrows || {})
+      .filter((row) => Number(row.live) === ESCROW)
+      .map((row) => ({
+        id: String(row.id),
+        paper: row.paper,
+        ticker: (paperById(row.paper) && paperById(row.paper).ticker) || row.paper,
+        shares: String(row.shares),
+        cents: String(row.cents),
+        rail: row.rail,
+        live: ESCROW,
+        address: row.address,
+      })),
   };
 }
 
@@ -151,4 +163,50 @@ export function recordFill(state, input) {
     serial: id,
   };
   return id;
+}
+
+export function recordOpen(state, input) {
+  const book = bookOf(state);
+  book.seq = String(bi(book.seq) + 1n);
+  const id = book.seq;
+  book.escrows[id] = {
+    id,
+    address: input.address,
+    paper: input.paper,
+    shares: String(input.shares),
+    cents: String(input.cents),
+    rail: input.rail,
+    live: ESCROW,
+    serial: id,
+  };
+  return id;
+}
+
+export function escrowById(state, id) {
+  const book = bookOf(state);
+  return book.escrows[String(id)] || null;
+}
+
+export function fillOpen(state, id, address) {
+  const row = escrowById(state, id);
+  if (!row) throw new Error("That escrow is not on this floor.");
+  if (String(row.address).toLowerCase() !== String(address).toLowerCase()) {
+    throw new Error("That escrow is not yours.");
+  }
+  if (Number(row.live) !== ESCROW) throw new Error("That paper is already a live share.");
+  row.live = SHARE;
+  creditShares(state, address, row.paper, row.shares);
+  return row;
+}
+
+export function cancelOpen(state, id, address) {
+  const row = escrowById(state, id);
+  if (!row) throw new Error("That escrow is not on this floor.");
+  if (String(row.address).toLowerCase() !== String(address).toLowerCase()) {
+    throw new Error("That escrow is not yours.");
+  }
+  if (Number(row.live) !== ESCROW) throw new Error("A live share is redeemed, not cancelled.");
+  const book = bookOf(state);
+  delete book.escrows[String(id)];
+  return row;
 }
