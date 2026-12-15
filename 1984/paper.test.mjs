@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   applyPaperBuy,
+  applyPaperQuote,
   applyPaperSell,
+  applyPaperTransfer,
   applyPractice,
   applySpend,
   freshState,
@@ -16,6 +18,7 @@ import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
 
 const USER = "kaspatest:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+const PEER = "kaspatest:qpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp";
 const NOW = Date.UTC(2026, 11, 15, 18, 0, 0);
 const ARTIFACT_ID = "3a62f6bf7dd03f8038d5de0f7e10a2eb3198481bc570ceb899b819f492b43ab3";
 
@@ -123,6 +126,49 @@ test("the floor oracle refuses a quote step larger than 25 percent", () => {
   assert.throws(() => stepQuote(state, { paper: "hash", cents: "19" }), /25 percent/);
   const down = stepQuote(state, { paper: "hash", cents: "20" });
   assert.equal(down.result.cents, "20");
+});
+
+test("Paper.transfer moves shares and leaves supply put", () => {
+  let state = applyPractice(freshState(), { address: USER }, NOW).state;
+  const bought = applyPaperBuy(
+    state,
+    { address: USER, paper: "hash", shares: "2", rail: "poc", confirmed: true },
+    NOW
+  );
+  const moved = applyPaperTransfer(
+    bought.state,
+    { address: USER, to: PEER, paper: "hash", shares: "1" },
+    NOW
+  );
+  assert.equal(moved.result.ok, true);
+  assert.equal(publicAccount(moved.state, USER).paper.hash, "1");
+  assert.equal(publicAccount(moved.state, PEER).paper.hash, "1");
+  assert.equal(publicPaper(moved.state).papers.find((row) => row.id === "hash").supply, "2");
+  assert.throws(
+    () => applyPaperTransfer(moved.state, { address: USER, to: USER, paper: "hash", shares: "1" }, NOW),
+    /another address/
+  );
+});
+
+test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
+  const { svc } = desk();
+  const purse = await post(svc, "/api/1984/practice", {});
+  assert.equal(purse.status, 200);
+  const buy = await post(svc, "/api/1984/paper/buy", { paper: "hash", shares: "2", rail: "poc", confirmed: true });
+  assert.equal(buy.status, 200);
+  const moved = await post(svc, "/api/1984/paper/transfer", { paper: "hash", shares: "1", to: PEER });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.account.paper.hash, "1");
+  assert.equal(moved.body.toAccount.paper.hash, "1");
+  assert.equal(moved.body.book.papers.find((row) => row.id === "hash").supply, "2");
+  const up = await post(svc, "/api/1984/paper/quote", { paper: "hash", cents: "31" });
+  assert.equal(up.status, 200);
+  assert.equal(up.body.cents, "31");
+  const over = await post(svc, "/api/1984/paper/quote", { paper: "hash", cents: "40" });
+  assert.equal(over.status, 400);
+  assert.match(over.body.error, /25 percent/);
+  const quoted = applyPaperQuote(freshState(), { paper: "bps", cents: "12" });
+  assert.equal(quoted.result.cents, "12");
 });
 
 test("the paper desk answers on the till and takes practice POCencept", async () => {

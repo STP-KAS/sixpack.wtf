@@ -29,6 +29,8 @@ import {
   applySpend,
   applyPaperBuy,
   applyPaperSell,
+  applyPaperTransfer,
+  applyPaperQuote,
   applyStreamBuy,
   applyToken,
   ensureOlaf,
@@ -534,6 +536,12 @@ export function create1984Service(deps) {
     if (pathname === "/api/1984/guest/paper/sell") {
       return await sellPaper(address, body);
     }
+    if (pathname === "/api/1984/guest/paper/transfer") {
+      return await transferPaper(address, body);
+    }
+    if (pathname === "/api/1984/guest/paper/quote") {
+      return await quotePaper(body);
+    }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
 
@@ -785,6 +793,28 @@ export function create1984Service(deps) {
         { address, paper: body.paper, shares: body.shares, rail: body.rail },
         deps.now()
       );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function transferPaper(address, body) {
+    return await queue(async () => {
+      const out = applyPaperTransfer(
+        state,
+        { address, to: body.to, paper: body.paper, shares: body.shares },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function quotePaper(body) {
+    return await queue(async () => {
+      const out = applyPaperQuote(state, { paper: body.paper, cents: body.cents });
       state = out.state;
       deps.save(state);
       return { status: 200, body: out.result };
@@ -1391,6 +1421,12 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/paper/sell") {
           return await sellPaper(address, body);
+        }
+        if (pathname === "/api/1984/paper/transfer") {
+          return await transferPaper(address, body);
+        }
+        if (pathname === "/api/1984/paper/quote") {
+          return await quotePaper(body);
         }
         if (pathname === "/api/1984/convert") {
           const usd = await price();

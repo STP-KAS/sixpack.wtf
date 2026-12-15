@@ -5465,6 +5465,7 @@ async function sealVault() {
 let paperPick = "hash";
 let paperShares = "1";
 let paperTxid = "";
+let paperTo = "";
 
 function paperFloor() {
   const book = state.home && state.home.papers;
@@ -5529,7 +5530,11 @@ function paintPaper() {
     '<button type="button" class="dex-go" data-paper-buy="' + esc(rail) + '">Buy ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
     buyKas +
     '<div class="stall-acts">' + sellRails + "</div>" +
-    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Sell back to POCencept or KUSDT. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
+    '<div class="dex-box"><div class="dex-box-top"><span>Transfer to</span></div>' +
+    '<input id="paper-to" class="dex-amt" spellcheck="false" autocomplete="off" placeholder="kaspatest:…" value="' + esc(paperTo) + '">' +
+    "</div>" +
+    '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
+    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
     "</div>" +
     '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
     "</div></div></div>";
@@ -5546,6 +5551,12 @@ function paintPaper() {
   if (pasted) pasted.addEventListener("input", () => {
     paperTxid = pasted.value.trim();
   });
+  const toBox = document.getElementById("paper-to");
+  if (toBox) {
+    toBox.oninput = () => {
+      paperTo = toBox.value.trim();
+    };
+  }
 }
 
 async function buyPaper(rail) {
@@ -5667,6 +5678,55 @@ async function sellPaper(rail) {
     }
     punch("nod");
     say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ".");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
+async function transferPaper() {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  const book = paperFloor();
+  const chosen = (book.papers || []).find((row) => row.id === paperPick) || (book.papers || [])[0];
+  if (!chosen) {
+    say("That paper is not on this floor.", true);
+    return;
+  }
+  const shares = BigInt(paperShares || "1");
+  if (shares <= 0n) {
+    say("Type a share count above zero.", true);
+    return;
+  }
+  const to = String(paperTo || "").trim();
+  if (!to) {
+    say("Paste a Testnet-10 kaspatest address.", true);
+    return;
+  }
+  spendBusy = true;
+  try {
+    const agreed = await askOk("Transfer " + shares.toString() + " " + chosen.ticker + " to that address? Argent Paper.transfer. Testnet paper. Not a security.");
+    if (!agreed) return;
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/transfer" : "/api/1984/paper/transfer";
+    const body = await post(path, {
+      token: guestToken(),
+      paper: chosen.id,
+      shares: String(shares),
+      to,
+    }, 90000);
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that transfer.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    punch("nod");
+    say("Transferred " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ".");
     paintPaper();
     await refreshAccount();
   } finally {
@@ -7116,10 +7176,12 @@ panel.addEventListener("click", (ev) => {
   }
   if (state.mode === "paper") {
     const pick = ev.target.closest("[data-paper]");
-    if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]")) {
+    if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]") && !ev.target.closest("[data-paper-transfer]")) {
       paperPick = pick.getAttribute("data-paper") || "hash";
       const sharesBox = document.getElementById("paper-shares");
       if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      const toBox = document.getElementById("paper-to");
+      if (toBox) paperTo = toBox.value.trim();
       paintPaper();
       return;
     }
@@ -7135,6 +7197,15 @@ panel.addEventListener("click", (ev) => {
       const sharesBox = document.getElementById("paper-shares");
       if (sharesBox) paperShares = sharesBox.value.trim() || "1";
       sellPaper(sell.getAttribute("data-paper-sell") || "poc").catch((err) => say((err && err.message) || "The floor refused that redeem.", true));
+      return;
+    }
+    const move = ev.target.closest("[data-paper-transfer]");
+    if (move) {
+      const sharesBox = document.getElementById("paper-shares");
+      if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      const toBox = document.getElementById("paper-to");
+      if (toBox) paperTo = toBox.value.trim();
+      transferPaper().catch((err) => say((err && err.message) || "The floor refused that transfer.", true));
       return;
     }
   }

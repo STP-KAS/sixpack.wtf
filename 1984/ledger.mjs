@@ -1125,6 +1125,63 @@ export function applyPaperSell(state, input, now) {
   };
 }
 
+export function applyPaperTransfer(state, input, now) {
+  const address = assertTestnet(input.address);
+  const to = assertTestnet(input.to);
+  if (address.toLowerCase() === to.toLowerCase()) throw new Error("Send the paper to another address.");
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const shares = BigInt(input.shares);
+  if (shares <= 0n) throw new Error("Type a share count above zero.");
+  const next = clone(state);
+  ensure(next, address);
+  ensure(next, to);
+  debitShares(next, address, row.id, shares);
+  creditShares(next, to, row.id, shares);
+  const fromAccount = ensure(next, address);
+  const receipt = pushReceipt(next, fromAccount, {
+    at: now,
+    kind: "paper-transfer",
+    shop: "paper",
+    sku: row.id,
+    rail: "paper",
+    cents: 0n,
+    note: "Quill's Paper · transferred " + row.ticker + " × " + String(shares) + " · Argent Paper.transfer.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      paper: row.id,
+      ticker: row.ticker,
+      shares: String(shares),
+      from: address,
+      to,
+      receipt,
+      account: publicAccount(next, address),
+      toAccount: publicAccount(next, to),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperQuote(state, input) {
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const out = stepQuote(state, input);
+  return {
+    state: out.state,
+    result: {
+      ok: true,
+      paper: row.id,
+      ticker: row.ticker,
+      cents: out.result.cents,
+      seq: out.result.seq,
+      book: publicPaper(out.state),
+    },
+  };
+}
+
 export { publicPaper, stepQuote };
 
 const STREAM_SHOP = "sistream";
