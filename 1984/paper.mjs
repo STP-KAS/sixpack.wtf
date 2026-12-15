@@ -90,6 +90,7 @@ export function publicPaper(state) {
       quote: "checkSig",
       open: "checkSig",
       fill: "checkSig",
+      cancel: "checkSig",
     },
     note: PAPER_NOTE,
     papers: PAPERS.map((row) => ({

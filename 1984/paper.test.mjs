@@ -18,7 +18,7 @@ import {
   stepQuote,
 } from "./ledger.mjs";
 import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById, quoteCents } from "./paper.mjs";
-import { otherOraclePriv, signFloorOpen, signFloorQuote, signPaperFill } from "./floor-oracle.mjs";
+import { otherOraclePriv, signFloorOpen, signFloorQuote, signPaperCancel, signPaperFill } from "./floor-oracle.mjs";
 import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
@@ -87,6 +87,23 @@ async function signedFill(state, input, now, priv) {
     priv,
   });
   return applyPaperFill(
+    state,
+    { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
+    now
+  );
+}
+
+async function signedCancel(state, input, now, priv) {
+  const row = state.paper.escrows[String(input.escrow)];
+  const signed = await signPaperCancel({
+    escrow: String(row.id),
+    paper: row.paper,
+    shares: row.shares,
+    live: row.live,
+    address: input.address,
+    priv,
+  });
+  return applyPaperCancel(
     state,
     { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
     now
@@ -255,8 +272,9 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
     () => applyPaperRedeem(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
     /cancelled, not redeemed/
   );
-  const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  const cancelled = await signedCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(cancelled.result.ok, true);
+  assert.equal(cancelled.result.cancel, "checkSig");
   assert.equal(publicAccount(cancelled.state, USER).poc, "2000");
   assert.equal(publicPaper(cancelled.state).papers.find((row) => row.id === "hash").supply, "0");
   assert.equal(publicPaper(cancelled.state).escrows.length, 0);
@@ -272,8 +290,8 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(publicAccount(filled.state, USER).paper.hash, "1");
   assert.equal(publicPaper(filled.state).papers.find((row) => row.id === "hash").supply, "1");
   assert.equal(publicPaper(filled.state).escrows.length, 0);
-  assert.throws(
-    () => applyPaperCancel(filled.state, { address: USER, escrow: again.result.escrow }, NOW),
+  await assert.rejects(
+    () => signedCancel(filled.state, { address: USER, escrow: again.result.escrow }, NOW),
     /redeemed, not cancelled/
   );
   const burned = applyPaperRedeem(filled.state, { address: USER, escrow: again.result.escrow }, NOW);
@@ -305,7 +323,7 @@ test("Floor.open spends prepaid covenant cents without a practice purse", async 
   assert.equal(opened.result.live, 1);
   assert.equal(publicAccount(opened.state, USER).paper.hash, "0");
   assert.equal(publicAccount(opened.state, USER).poc, "0");
-  const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  const cancelled = await signedCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(publicAccount(cancelled.state, USER).poc, "25");
 });
 
@@ -352,7 +370,7 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", async ()
     },
     NOW
   );
-  const cancelled = applyPaperCancel(again.state, { address: USER, escrow: again.result.escrow }, NOW);
+  const cancelled = await signedCancel(again.state, { address: USER, escrow: again.result.escrow }, NOW);
   assert.equal(cancelled.result.live, 0);
   assert.equal(publicAccount(cancelled.state, USER).poc, "0");
   await assert.rejects(
@@ -420,6 +438,27 @@ test("Paper.fill refuses a signature from another key", async () => {
   assert.equal(filled.result.owner, true);
 });
 
+test("Paper.cancel refuses a signature from another key", async () => {
+  const opened = await signedOpen(
+    applyPractice(freshState(), { address: USER }, NOW).state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  await assert.rejects(
+    () => signedCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW, otherOraclePriv()),
+    /not this paper's owner/
+  );
+  await assert.rejects(
+    () => applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
+    /did not sign this cancel/
+  );
+  const cancelled = await signedCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(cancelled.result.ok, true);
+  assert.equal(cancelled.result.live, 0);
+  assert.equal(cancelled.result.cancel, "checkSig");
+  assert.equal(cancelled.result.owner, true);
+});
+
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
   const { svc } = desk();
   const purse = await post(svc, "/api/1984/practice", {});
@@ -480,8 +519,25 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   assert.equal(opened.body.filled, false);
   assert.equal(opened.body.oracle, true);
   assert.equal(opened.body.open, "checkSig");
+  const foreignCancel = await signPaperCancel({
+    escrow: opened.body.escrow,
+    paper: "dag",
+    shares: "1",
+    live: "1",
+    address: USER,
+    priv: otherOraclePriv(),
+  });
+  const badCancel = await post(svc, "/api/1984/paper/cancel", {
+    escrow: opened.body.escrow,
+    ownerSig: foreignCancel.ownerSig,
+    ownerPk: foreignCancel.ownerPk,
+  });
+  assert.equal(badCancel.status, 400);
+  assert.match(badCancel.body.error, /not this paper's owner/);
   const cancelled = await post(svc, "/api/1984/paper/cancel", { escrow: opened.body.escrow });
   assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.cancel, "checkSig");
+  assert.equal(cancelled.body.owner, true);
   const opened2 = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
   const foreignFill = await signPaperFill({
     escrow: opened2.body.escrow,
@@ -527,6 +583,7 @@ test("the paper desk answers on the till and takes practice POCencept", async ()
   assert.equal(home.body.papers.argent.quote, "checkSig");
   assert.equal(home.body.papers.argent.open, "checkSig");
   assert.equal(home.body.papers.argent.fill, "checkSig");
+  assert.equal(home.body.papers.argent.cancel, "checkSig");
   const listed = await svc.handle({
     method: "GET",
     pathname: "/api/1984/paper",

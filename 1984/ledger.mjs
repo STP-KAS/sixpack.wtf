@@ -43,7 +43,7 @@ import {
   redeemShares,
   stepQuote,
 } from "./paper.mjs";
-import { paperOwnerIdHex, verifyFloorOpen, verifyFloorQuote, verifyPaperFill } from "./floor-oracle.mjs";
+import { paperOwnerIdHex, verifyFloorOpen, verifyFloorQuote, verifyPaperCancel, verifyPaperFill } from "./floor-oracle.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -1338,8 +1338,24 @@ export async function applyPaperFill(state, input, now) {
   };
 }
 
-export function applyPaperCancel(state, input, now) {
+export async function applyPaperCancel(state, input, now) {
   const address = assertTestnet(input.address);
+  if (!input.ownerSig || !input.ownerPk) {
+    throw new Error("The paper owner did not sign this cancel.");
+  }
+  const peek = escrowById(state, input.escrow);
+  if (!peek) throw new Error("That escrow is not on this floor.");
+  const ownerId = peek.ownerId || (await paperOwnerIdHex(address));
+  const checked = await verifyPaperCancel({
+    escrow: String(peek.id),
+    paper: peek.paper,
+    shares: String(peek.shares),
+    live: String(peek.live),
+    address,
+    ownerSig: input.ownerSig,
+    ownerPk: input.ownerPk,
+    expectedId: ownerId,
+  });
   const next = clone(state);
   const account = ensure(next, address);
   const row = cancelOpen(next, input.escrow, address);
@@ -1367,6 +1383,9 @@ export function applyPaperCancel(state, input, now) {
       ticker: paper ? paper.ticker : row.paper,
       shares: row.shares,
       cents: row.cents,
+      owner: true,
+      cancel: "checkSig",
+      ownerId: checked.ownerId,
       receipt,
       account: publicAccount(next, address),
       book: publicPaper(next),
