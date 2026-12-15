@@ -210,3 +210,38 @@ export function cancelOpen(state, id, address) {
   delete book.escrows[String(id)];
   return row;
 }
+
+export function redeemFilled(state, id, address) {
+  const row = escrowById(state, id);
+  if (!row) throw new Error("That paper is not on this floor.");
+  if (String(row.address).toLowerCase() !== String(address).toLowerCase()) {
+    throw new Error("That paper is not yours.");
+  }
+  if (Number(row.live) !== SHARE) throw new Error("An escrow is cancelled, not redeemed.");
+  debitShares(state, address, row.paper, row.shares);
+  const book = bookOf(state);
+  delete book.escrows[String(id)];
+  return row;
+}
+
+export function redeemShares(state, address, paperId, shares) {
+  const n = debitShares(state, address, paperId, shares);
+  const book = bookOf(state);
+  let left = n;
+  for (const id of Object.keys(book.escrows || {})) {
+    if (left <= 0n) break;
+    const row = book.escrows[id];
+    if (Number(row.live) !== SHARE) continue;
+    if (String(row.address).toLowerCase() !== String(address).toLowerCase()) continue;
+    if (String(row.paper) !== String(paperId)) continue;
+    const have = bi(row.shares);
+    if (have <= left) {
+      delete book.escrows[id];
+      left -= have;
+    } else {
+      row.shares = String(have - left);
+      left = 0n;
+    }
+  }
+  return n;
+}

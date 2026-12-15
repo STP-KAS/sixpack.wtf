@@ -34,6 +34,7 @@ import {
   applyPaperOpen,
   applyPaperFill,
   applyPaperCancel,
+  applyPaperRedeem,
   applyStreamBuy,
   applyToken,
   ensureOlaf,
@@ -554,6 +555,9 @@ export function create1984Service(deps) {
     if (pathname === "/api/1984/guest/paper/cancel") {
       return await cancelPaper(address, body);
     }
+    if (pathname === "/api/1984/guest/paper/redeem") {
+      return await redeemPaper(address, body);
+    }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
 
@@ -941,6 +945,19 @@ export function create1984Service(deps) {
   async function cancelPaper(address, body) {
     return await queue(async () => {
       const out = applyPaperCancel(state, { address, escrow: body.escrow }, deps.now());
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function redeemPaper(address, body) {
+    return await queue(async () => {
+      const out = applyPaperRedeem(
+        state,
+        { address, escrow: body.escrow, paper: body.paper, shares: body.shares },
+        deps.now()
+      );
       state = out.state;
       deps.save(state);
       return { status: 200, body: out.result };
@@ -1562,6 +1579,9 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/paper/cancel") {
           return await cancelPaper(address, body);
+        }
+        if (pathname === "/api/1984/paper/redeem") {
+          return await redeemPaper(address, body);
         }
         if (pathname === "/api/1984/convert") {
           const usd = await price();

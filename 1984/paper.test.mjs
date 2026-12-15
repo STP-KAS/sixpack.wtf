@@ -7,6 +7,7 @@ import {
   applyPaperFill,
   applyPaperOpen,
   applyPaperQuote,
+  applyPaperRedeem,
   applyPaperSell,
   applyPaperTransfer,
   applyPractice,
@@ -169,6 +170,10 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(publicPaper(opened.state).escrows.length, 1);
   assert.equal(publicPaper(opened.state).escrows[0].ticker, "HASH");
   assert.equal(publicAccount(opened.state, USER).poc, "1975");
+  assert.throws(
+    () => applyPaperRedeem(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
+    /cancelled, not redeemed/
+  );
   const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(cancelled.result.ok, true);
   assert.equal(publicAccount(cancelled.state, USER).poc, "2000");
@@ -188,6 +193,12 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
     () => applyPaperCancel(filled.state, { address: USER, escrow: again.result.escrow }, NOW),
     /redeemed, not cancelled/
   );
+  const burned = applyPaperRedeem(filled.state, { address: USER, escrow: again.result.escrow }, NOW);
+  assert.equal(burned.result.redeemed, true);
+  assert.equal(burned.result.live, 0);
+  assert.equal(publicAccount(burned.state, USER).paper.hash, "0");
+  assert.equal(publicAccount(burned.state, USER).poc, "1975");
+  assert.equal(publicPaper(burned.state).papers.find((row) => row.id === "hash").supply, "0");
 });
 
 test("Floor.open spends prepaid covenant cents without a practice purse", () => {
@@ -239,6 +250,11 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
   const filled = applyPaperFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(filled.result.filled, true);
   assert.equal(publicAccount(filled.state, USER).paper.bps, "1");
+  const burned = applyPaperRedeem(filled.state, { address: USER, paper: "bps", shares: "1" }, NOW);
+  assert.equal(burned.result.redeemed, true);
+  assert.equal(publicAccount(burned.state, USER).paper.bps, "0");
+  assert.equal(publicAccount(burned.state, USER).poc, "0");
+  assert.equal(publicPaper(burned.state).papers.find((row) => row.id === "bps").supply, "0");
   const again = applyPaperOpen(
     freshState(),
     {
@@ -295,6 +311,11 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   assert.equal(filled.status, 200);
   assert.equal(filled.body.filled, true);
   assert.equal(filled.body.ticker, "DAG");
+  const burned = await post(svc, "/api/1984/paper/redeem", { escrow: opened2.body.escrow });
+  assert.equal(burned.status, 200);
+  assert.equal(burned.body.redeemed, true);
+  assert.equal(burned.body.account.paper.dag, "0");
+  assert.equal(burned.body.account.poc, filled.body.account.poc);
 });
 
 test("the paper desk answers on the till and takes practice POCencept", async () => {

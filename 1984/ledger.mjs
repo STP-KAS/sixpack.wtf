@@ -36,6 +36,8 @@ import {
   quoteCents,
   recordFill,
   recordOpen,
+  redeemFilled,
+  redeemShares,
   stepQuote,
 } from "./paper.mjs";
 import { chainPublic } from "./peg-book.mjs";
@@ -1317,6 +1319,56 @@ export function applyPaperCancel(state, input, now) {
       filled: false,
       live: 0,
       escrow: String(row.id),
+      paper: row.paper,
+      ticker: paper ? paper.ticker : row.paper,
+      shares: row.shares,
+      cents: row.cents,
+      receipt,
+      account: publicAccount(next, address),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperRedeem(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  let row;
+  if (input.escrow) {
+    row = redeemFilled(next, input.escrow, address);
+  } else {
+    const paper = paperById(input.paper);
+    if (!paper) throw new Error("That paper is not on this floor.");
+    const shares = BigInt(input.shares);
+    if (shares <= 0n) throw new Error("Type a share count above zero.");
+    redeemShares(next, address, paper.id, shares);
+    row = {
+      id: "",
+      paper: paper.id,
+      shares: String(shares),
+      cents: String(quoteCents(state, paper.id) * shares),
+      rail: "paper",
+    };
+  }
+  const paper = paperById(row.paper);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-redeem",
+    shop: "paper",
+    sku: row.paper,
+    rail: row.rail || "paper",
+    cents: bi(row.cents),
+    note: "Quill's Paper · " + (paper ? paper.ticker : row.paper) + " × " + row.shares + " · Argent Paper.redeem burned the share. Testnet paper. Not a security.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      redeemed: true,
+      filled: false,
+      live: 0,
+      escrow: row.id ? String(row.id) : undefined,
       paper: row.paper,
       ticker: paper ? paper.ticker : row.paper,
       shares: row.shares,
