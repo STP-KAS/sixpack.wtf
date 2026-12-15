@@ -7,8 +7,15 @@ const BECH_CHAR = /[qpzry9x8gf2tvdw0s3jn54khce6mua7l]/i;
 const SCALE = 1_000_000_000_000n;
 const SOMPI = 100_000_000n;
 
-/** The three classroom rails. OLAF is a shielded dollar note beside this list, not a member of it. */
+/** The three classroom rails. OLAF is a shielded dollar note beside this list, not a member of it. K Dollar is the public name for the poc invoice rail. */
 export const RAILS = ["kas", "poc", "kusdt"];
+
+/** Classroom invoice name. kdollar is poc on the ledger so Paper convert/sell keep working. */
+export function classroomRail(rail) {
+  const id = String(rail || "").toLowerCase();
+  if (id === "kdollar" || id === "k-dollar" || id === "kd" || id === "kaspa-dollar") return "poc";
+  return id;
+}
 export const PRACTICE_CENTS = 2000n;
 export const MAX_REDEEM_SOMPI = 10_000n * SOMPI;
 export const GLOBAL_REDEEM_CAP = 1_000_000n * SOMPI;
@@ -143,10 +150,11 @@ export function parseDollars(text) {
 }
 
 export function railName(rail) {
-  if (rail === "kas") return "tKAS";
-  if (rail === "poc") return "POCencept";
-  if (rail === "kusdt") return "KUSDT";
-  if (rail === "olaf") return "OLAF";
+  const id = classroomRail(rail);
+  if (id === "kas") return "tKAS";
+  if (id === "poc") return "K Dollar";
+  if (id === "kusdt") return "KUSDT";
+  if (id === "olaf") return "OLAF";
   return rail;
 }
 

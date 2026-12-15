@@ -9,6 +9,7 @@ import {
   RESERVE,
   assertTestnet,
   centsForSompi,
+  classroomRail,
   dayKey,
   lockShare,
   railName,
@@ -910,7 +911,8 @@ export function applySpend(state, input, now) {
   if (shop.id === "paper") throw new Error("Paper is bought on the paper desk.");
   const item = itemBySku(shop.id, input.sku);
   if (!item) throw new Error("That item is not on this counter.");
-  if (input.rail !== "olaf" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  input = { ...input, rail: classroomRail(input.rail) };
+  if (input.rail !== "olaf" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS or K Dollar.");
   const cents = BigInt(item.cents);
   const today = dayKey(now);
   if (input.rail === "kas" && input.payment && state.txids && state.txids[input.payment.txid]) {
@@ -1016,7 +1018,8 @@ export function applyPaperBuy(state, input, now) {
   if (!row) throw new Error("That paper is not on this floor.");
   const shares = BigInt(input.shares);
   if (shares <= 0n) throw new Error("Type a share count above zero.");
-  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  input = { ...input, rail: classroomRail(input.rail) };
+  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS or K Dollar.");
   if (input.rail === "olaf") throw new Error("Paper does not take OLAF.");
   const peek = ensure(clone(state), address);
   const quote = quoteCents(state, row.id);
@@ -1105,8 +1108,9 @@ export function applyPaperSell(state, input, now) {
   if (!row) throw new Error("That paper is not on this floor.");
   const shares = BigInt(input.shares);
   if (shares <= 0n) throw new Error("Type a share count above zero.");
+  input = { ...input, rail: classroomRail(input.rail) };
   if (input.rail !== "poc" && input.rail !== "kusdt") {
-    throw new Error("Sell paper back to POCencept or KUSDT. tKAS stays a buy rail on this desk.");
+    throw new Error("Sell paper back to K Dollar. tKAS stays a buy rail on this desk.");
   }
   const next = clone(state);
   const account = ensure(next, address);
@@ -1216,7 +1220,8 @@ export async function applyPaperOpen(state, input, now) {
   if (!row) throw new Error("That paper is not on this floor.");
   const shares = BigInt(input.shares);
   if (shares <= 0n) throw new Error("Type a share count above zero.");
-  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  input = { ...input, rail: classroomRail(input.rail) };
+  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS or K Dollar.");
   if (input.rail === "olaf") throw new Error("Paper does not take OLAF.");
   if (!input.oracleSig || !input.oraclePk) {
     throw new Error("The floor oracle did not sign this open.");
@@ -1562,7 +1567,8 @@ export function applyStreamBuy(state, input, now) {
   if (!/^[\w-]{1,40}$/.test(id)) throw new Error("That title is not on SI stream.");
   const cents = BigInt(input.cents);
   if (cents <= 0n || cents > 100000n) throw new Error("That price is not on SI stream.");
-  if (input.rail !== "olaf" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  input = { ...input, rail: classroomRail(input.rail) };
+  if (input.rail !== "olaf" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS or K Dollar.");
   const shop = { id: STREAM_SHOP };
   const item = { sku: id, name: title, cents: Number(cents) };
   const today = dayKey(now);
@@ -1668,8 +1674,9 @@ export function applyStreamBuy(state, input, now) {
 
 export function applyConvert(state, input, now) {
   const address = assertTestnet(input.address);
+  input = { ...input, rail: classroomRail(input.rail) };
   if (input.rail !== "poc" && input.rail !== "kusdt") {
-    throw new Error("Convert locks tKAS into POCencept or KUSDT.");
+    throw new Error("Convert locks tKAS into K Dollar.");
   }
   if (!input.payment) throw new Error("Locking tKAS needs an accepted Testnet-10 transaction.");
   const cents = centsForSompi(input.payment.paid, input.usdPerKas);

@@ -4287,15 +4287,6 @@ function stallGoods(id) {
       coin.position.set(x, y, 0);
       group.add(coin);
     }
-  } else if (id === "paper") {
-    for (let i = 0; i < 5; i++) {
-      const sheet = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.01, 0.2),
-        stone(i % 2 ? "#f4efe6" : "#d7e6c8", 0.55),
-      );
-      sheet.position.set(-0.1 + i * 0.06, 0.02 + i * 0.012, 0);
-      group.add(sheet);
-    }
   } else if (id === "groceries") {
     const crate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), stone("#8a5a32", 0.75));
     crate.position.set(-0.22, 0.1, 0);
@@ -4306,6 +4297,15 @@ function stallGoods(id) {
       fruit.position.set(0.18 + i * 0.14, 0.06, (i - 1) * 0.06);
       group.add(fruit);
     });
+  } else if (id === "paper") {
+    for (let i = 0; i < 5; i++) {
+      const sheet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.01, 0.2),
+        stone(i % 2 ? "#f4efe6" : "#d7e6c8", 0.55),
+      );
+      sheet.position.set(-0.1 + i * 0.06, 0.02 + i * 0.012, 0);
+      group.add(sheet);
+    }
   } else {
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.5), stone("#2a241c", 0.7));
     plinth.position.y = 0.03;
@@ -4328,7 +4328,7 @@ function menuBoard(shopId, title, tint, foot, hit) {
   const lines = shopId === "mint"
     ? ["Open a new token", "Mint more of an open token", "Send to another address", "0 means no cap"]
     : shopId === "paper"
-      ? ["HASH DAG BPS TOC POW", "Not a security", "Argent Floor quotes", "Escrow fills to a share"]
+      ? ["TESLA SPACEX NVIDIA", "Buy hold sell. No perps", "Not a security", "Argent Floor quotes"]
       : menuLines(shopId);
   const map = paintTex(512, (g, s) => {
     g.fillStyle = "#241910";
@@ -4564,8 +4564,8 @@ function buildStallRoom(maps) {
   const picks = {};
   const feet = {
     cafe: ["Sit, then this menu", "menu"],
-    mint: ["Mint", "counter"],
     paper: ["Click the counter", "counter"],
+    mint: ["Mint", "counter"],
     groceries: ["Click the counter", "counter"],
     roadster: ["Click the sign", "sign"],
   };
@@ -4618,6 +4618,14 @@ function buildStallRoom(maps) {
       const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), stone("#e6c15a", 0.32));
       coin.position.set(0, 0.74, 0.2);
       set.add(press, coin);
+    } else if (stall.id === "groceries") {
+      const left = groceryShelf(maps);
+      left.position.set(-5.15, 0, 0.2);
+      left.rotation.y = Math.PI / 2;
+      const right = groceryShelf(maps);
+      right.position.set(5.15, 0, 0.2);
+      right.rotation.y = -Math.PI / 2;
+      set.add(left, right);
     } else if (stall.id === "paper") {
       const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.9), stone("#8a5a32", 0.7, maps.wood));
       desk.position.set(0, 0.36, 0.15);
@@ -4627,14 +4635,6 @@ function buildStallRoom(maps) {
       );
       blotter.position.set(0, 0.74, 0.15);
       set.add(desk, blotter);
-    } else if (stall.id === "groceries") {
-      const left = groceryShelf(maps);
-      left.position.set(-5.15, 0, 0.2);
-      left.rotation.y = Math.PI / 2;
-      const right = groceryShelf(maps);
-      right.position.set(5.15, 0, 0.2);
-      right.rotation.y = -Math.PI / 2;
-      set.add(left, right);
     } else {
       const car = showCar();
       car.position.set(0.2, 0, 0.7);

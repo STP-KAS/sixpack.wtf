@@ -6,6 +6,7 @@
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { paperCanon } from "./paper.mjs";
 
 export const FLOOR_QUOTE_TAG = "K1984/floor/quote";
 export const FLOOR_OPEN_TAG = "K1984/floor/open";
@@ -58,7 +59,7 @@ function u64le(value) {
 
 export function quotePreimage({ paper, cents, nowCents, seq }) {
   const tag = new TextEncoder().encode(FLOOR_QUOTE_TAG);
-  const id = new TextEncoder().encode(String(paper || "").toLowerCase());
+  const id = new TextEncoder().encode(paperCanon(paper));
   const out = new Uint8Array(tag.length + id.length + 24);
   out.set(tag, 0);
   out.set(id, tag.length);
@@ -123,7 +124,7 @@ export async function verifyFloorQuote({ paper, cents, nowCents, seq, oracleSig,
 export function openPreimage({ paper, shares, cents, seq, address }) {
   const enc = new TextEncoder();
   const tag = enc.encode(FLOOR_OPEN_TAG);
-  const id = enc.encode(String(paper || "").toLowerCase());
+  const id = enc.encode(paperCanon(paper));
   const buyer = enc.encode(String(address || "").toLowerCase());
   const out = new Uint8Array(tag.length + id.length + 24 + buyer.length);
   out.set(tag, 0);
@@ -211,7 +212,7 @@ function actionPreimage(tagStr, { escrow, paper, shares, live, address, extra })
   const enc = new TextEncoder();
   const tag = enc.encode(tagStr);
   const id = enc.encode(String(escrow || ""));
-  const ticker = enc.encode(String(paper || "").toLowerCase());
+  const ticker = enc.encode(paperCanon(paper));
   const buyer = enc.encode(String(address || "").toLowerCase());
   const more = extra ? enc.encode(String(extra).toLowerCase()) : new Uint8Array(0);
   const out = new Uint8Array(tag.length + id.length + ticker.length + 16 + buyer.length + more.length);

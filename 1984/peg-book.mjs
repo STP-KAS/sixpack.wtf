@@ -1,6 +1,6 @@
 /** Lock book. Chain rows are not reserve liabilities. No keys. */
 
-import { lockShare, railName } from "./money.mjs";
+import { classroomRail, lockShare, railName } from "./money.mjs";
 
 function bi(value) {
   return BigInt(value || 0);
@@ -52,7 +52,8 @@ export function chainWouldCover(account, rail, cents) {
  * A redeem skips the purse. A frozen lock still redeems.
  */
 export function planTake(account, rail, cents, mode) {
-  if (rail !== "poc" && rail !== "kusdt") throw new Error("Redeem POCencept or KUSDT.");
+  rail = classroomRail(rail);
+  if (rail !== "poc" && rail !== "kusdt") throw new Error("Redeem K Dollar.");
   const need = BigInt(cents);
   if (need <= 0n) throw new Error("Type an amount above zero.");
   const field = rail === "poc" ? "poc" : "kusdt";
@@ -68,7 +69,12 @@ export function planTake(account, rail, cents, mode) {
   }
   const chain = [];
   const skippedFrozen = [];
-  for (const row of locksOf(account)) {
+  const locks = [...locksOf(account)].sort((a, b) => {
+    const left = bi(a.cents);
+    const right = bi(b.cents);
+    return left < right ? 1 : left > right ? -1 : 0;
+  });
+  for (const row of locks) {
     if (left === 0n) break;
     if (row.rail !== rail) continue;
     if (mode !== "redeem" && row.frozen) {

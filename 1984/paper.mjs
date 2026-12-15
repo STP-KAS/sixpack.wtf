@@ -7,15 +7,22 @@ export const CAP_NUM = 5n;
 export const CAP_DEN = 4n;
 
 export const PAPERS = Object.freeze([
-  { id: "hash", ticker: "HASH", name: "Hashrate paper", cents: 25 },
-  { id: "dag", ticker: "DAG", name: "BlockDAG paper", cents: 40 },
-  { id: "bps", ticker: "BPS", name: "Ten-a-second paper", cents: 10 },
-  { id: "toc", ticker: "TOC", name: "Toccata paper", cents: 80 },
-  { id: "pow", ticker: "POW", name: "Proof-of-work paper", cents: 15 },
+  { id: "tesla", ticker: "TESLA", name: "Tesla paper", cents: 25 },
+  { id: "spacex", ticker: "SPACEX", name: "SpaceX paper", cents: 40 },
+  { id: "nvidia", ticker: "NVIDIA", name: "Nvidia paper", cents: 15 },
 ]);
 
+/** Old classroom ids stay spendable. HASH/TOC → TESLA, DAG → SPACEX, POW/BPS → NVIDIA. */
+export const PAPER_ALIASES = Object.freeze({
+  hash: "tesla",
+  toc: "tesla",
+  dag: "spacex",
+  pow: "nvidia",
+  bps: "nvidia",
+});
+
 export const PAPER_NOTE =
-  "Testnet paper. Not a security. Not a company share. Not Kaspa core. Argent Floor quotes and opens an escrow Paper; fill turns that escrow into a live share.";
+  "Testnet paper. Not a security. Not a company share. Not Kaspa core. Classroom tickers TESLA, SPACEX, NVIDIA. Buy, hold, and sell only. No perpetuals. Argent Floor quotes and opens an escrow Paper; fill turns that escrow into a live share.";
 
 const ESCROW = 1;
 const SHARE = 2;
@@ -30,16 +37,46 @@ function bi(value) {
 
 export function paperById(id) {
   const key = String(id || "").toLowerCase();
-  return PAPERS.find((row) => row.id === key) || null;
+  const canon = PAPER_ALIASES[key] || key;
+  return PAPERS.find((row) => row.id === canon) || null;
+}
+
+export function paperCanon(id) {
+  const row = paperById(id);
+  return row ? row.id : String(id || "").toLowerCase();
+}
+
+function addField(obj, from, to) {
+  if (!obj || obj[from] == null || from === to) return;
+  obj[to] = String(bi(obj[to] || 0) + bi(obj[from] || 0));
+  delete obj[from];
+}
+
+function migratePaperBook(book) {
+  for (const [from, to] of Object.entries(PAPER_ALIASES)) {
+    if (book.quotes && book.quotes[from]) {
+      if (!book.quotes[to]) book.quotes[to] = book.quotes[from];
+      delete book.quotes[from];
+    }
+    if (book.supply) addField(book.supply, from, to);
+  }
+  for (const bag of Object.values(book.holdings || {})) {
+    for (const [from, to] of Object.entries(PAPER_ALIASES)) addField(bag, from, to);
+  }
+  for (const row of Object.values(book.escrows || {})) {
+    const mapped = PAPER_ALIASES[String(row.paper || "").toLowerCase()];
+    if (mapped) row.paper = mapped;
+  }
 }
 
 function bookOf(state) {
   if (!state.paper || typeof state.paper !== "object") {
     state.paper = { quotes: {}, holdings: {}, escrows: {}, seq: "0", supply: {} };
-    for (const row of PAPERS) {
-      state.paper.quotes[row.id] = { cents: String(row.cents), seq: "0" };
-      state.paper.supply[row.id] = "0";
-    }
+  }
+  migratePaperBook(state.paper);
+  for (const row of PAPERS) {
+    if (!state.paper.quotes[row.id]) state.paper.quotes[row.id] = { cents: String(row.cents), seq: "0" };
+    if (state.paper.supply[row.id] == null) state.paper.supply[row.id] = "0";
   }
   return state.paper;
 }

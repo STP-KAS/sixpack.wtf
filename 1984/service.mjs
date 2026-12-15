@@ -69,6 +69,7 @@ import {
   assertNotMainnetNetwork,
   assertTestnet,
   centsForSompi,
+  classroomRail,
   dayKey,
   parseDollars,
   parseTkas,
@@ -407,6 +408,7 @@ export function create1984Service(deps) {
       return { status: 200, body: await guests.close({ token: body.token, address, life: body.life }) };
     }
     if (pathname === "/api/1984/guest/spend") {
+      if (body.shop === "paper") throw new Error("Paper is bought on the paper desk.");
       const usd = await price();
       const shop = shopById(body.shop);
       const item = shop && itemBySku(shop.id, body.sku);
@@ -488,6 +490,7 @@ export function create1984Service(deps) {
     if (pathname === "/api/1984/guest/convert") {
       const usd = await price();
       const sompi = parseTkas(body.amount);
+      body = { ...body, rail: classroomRail(body.rail) };
       if (body.rail === "olaf") {
         const cents = centsForSompi(sompi, usd);
         if (cents <= 0n) throw new Error("That payment is too small at the live price to buy 0.01 OLAF.");
@@ -729,7 +732,7 @@ export function create1984Service(deps) {
     if (!row) throw new Error("That paper is not on this floor.");
     const shares = BigInt(body && body.shares);
     if (shares <= 0n) throw new Error("Type a share count above zero.");
-    const rail = body && body.rail;
+    const rail = classroomRail(body && body.rail);
     const now = deps.now();
     const quote = await queue(async () => quoteCents(state, row.id));
     const cents = quote * shares;
@@ -820,7 +823,7 @@ export function create1984Service(deps) {
     return await queue(async () => {
       const out = applyPaperSell(
         state,
-        { address, paper: body.paper, shares: body.shares, rail: body.rail },
+        { address, paper: body.paper, shares: body.shares, rail: classroomRail(body.rail) },
         deps.now()
       );
       state = out.state;
@@ -906,7 +909,7 @@ export function create1984Service(deps) {
     if (!row) throw new Error("That paper is not on this floor.");
     const shares = BigInt(body && body.shares);
     if (shares <= 0n) throw new Error("Type a share count above zero.");
-    const rail = body && body.rail;
+    const rail = classroomRail(body && body.rail);
     const now = deps.now();
     const quote = await queue(async () => quoteCents(state, row.id));
     const cents = quote * shares;
@@ -1639,6 +1642,7 @@ export function create1984Service(deps) {
           });
         }
         if (pathname === "/api/1984/spend") {
+          if (body.shop === "paper") throw new Error("Paper is bought on the paper desk.");
           const usd = body.rail === "kas" ? await price() : 0;
           let pay = null;
           if (body.rail === "kas") {
@@ -1775,10 +1779,11 @@ export function create1984Service(deps) {
         if (pathname === "/api/1984/convert") {
           const usd = await price();
           const pay = await waitPayment(address, body.txid, 1n);
+          const rail = classroomRail(body.rail);
           return await queue(async () => {
-            const out = body.rail === "olaf"
+            const out = rail === "olaf"
               ? applyOlafBuy(state, { address, payment: pay, usdPerKas: usd, note: body.note }, now)
-              : applyConvert(state, { address, rail: body.rail, payment: pay, usdPerKas: usd }, now);
+              : applyConvert(state, { address, rail, payment: pay, usdPerKas: usd }, now);
             state = out.state;
             deps.save(state);
             return { status: 200, body: out.result };

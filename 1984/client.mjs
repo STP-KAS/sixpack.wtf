@@ -13,10 +13,11 @@ import {
   parseDollars,
   parseTkas,
   sompiForCents,
-} from "./money.mjs?v=2";
+} from "./money.mjs?v=3";
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
-import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=16";
+import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=17";
+import { SHORLESS_NOTE, shorlessGateHtml } from "./shorless-note.mjs?v=1";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -28,9 +29,9 @@ import {
   scanNotes,
 } from "./olaf-pool.mjs?v=1";
 import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
-import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=84";
-import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=8";
-import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=1";
+import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=85";
+import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=9";
+import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=2";
 const TUNNEL = "https://keith-finish-precise-cuts.trycloudflare.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 const map = world();
@@ -533,9 +534,7 @@ function paintChrome() {
   bar.title = label + guestLine + driving;
   bar.innerHTML =
     '<p class="bal-line"><span class="bal-k">tKAS:</span> ' + esc(kasAmt) + "</p>" +
-    '<p class="bal-line"><span class="bal-k">POC:</span> ' + esc(pocAmt) + "</p>" +
-    '<p class="bal-line"><span class="bal-k">KUSDT:</span> ' + esc(kusdtAmt + frozen) + "</p>" +
-    '<p class="bal-line"><span class="bal-k">OLAF:</span> ' + esc(olafAmt) + "</p>" +
+    '<p class="bal-line"><span class="bal-k">K Dollar:</span> ' + esc(pocAmt) + "</p>" +
     payingAddressHtml() +
     '<p class="bal-line"><span class="bal-k">Domain:</span> ' + esc(chosen ? chosen + ".kas" : "none") + "</p>" +
     domainBtn +
@@ -554,7 +553,6 @@ function paintChrome() {
     ["groceries", "Market"],
     ["hunt", "Hunt"],
     ["bank", "Bank"],
-    ["olaf", "OLAF"],
     ["roadster", "Roadster"],
     ["cinema", "Cinema"],
     ["sistream", "SI stream"],
@@ -574,8 +572,9 @@ function paintChrome() {
   const named = guestOn && id.label && String(id.label).endsWith(".kas");
   you.innerHTML =
     "<h2>Who is paying</h2>" +
-    "<p class=\"fine\">A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. This money is tKAS, Testnet-10 KAS. With tKAS you can go to the bank.</p>" +
-    '<p class="fine">Testnet 10 only. A mainnet wallet is refused. Never a seed.</p>' +
+    "<p class=\"fine\">A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. This money is tKAS, Testnet-10 KAS. With tKAS you can go to the bank and swap for K Dollar.</p>" +
+    shorlessGateHtml() +
+    '<p class="fine">Testnet 10 only. A mainnet wallet is refused. Never a seed. Shorless seedless mode never exports the key.</p>' +
     '<button type="button" id="use-guest">Use a funded test address</button>' +
     '<button type="button" id="log-out">Log out</button>' +
     '<p class="warn">' + esc(GUEST_DISCLAIMER) + "</p>" +
@@ -2745,7 +2744,7 @@ let redeemDraft = "";
 let swapNoteText = "Type an amount, then swap.";
 let dexFrom = "kas";
 let dexTo = "poc";
-const DEX_ASSET = { kas: "tKAS", poc: "POCencept", kusdt: "KUSDT", kusd: "KUSD", olaf: "OLAF" };
+const DEX_ASSET = { kas: "tKAS", poc: "K Dollar", kdollar: "K Dollar", kusdt: "KUSDT", kusd: "KUSD", olaf: "OLAF" };
 
 function dexVerb() {
   if (dexTo === "olaf") return "Shield";
@@ -5462,7 +5461,7 @@ async function sealVault() {
   takeVault(body);
 }
 
-let paperPick = "hash";
+let paperPick = "tesla";
 let paperShares = "1";
 let paperTxid = "";
 let paperTo = "";
@@ -5510,14 +5509,9 @@ function paintPaper() {
   const buyKas = rail === "kas"
     ? '<details class="paid-already"' + (paperTxid || (state.id && state.id.kind !== "guest") ? " open" : "") + '><summary>Already sent tKAS? Paste the txid</summary><textarea id="paper-txid" rows="2">' + esc(paperTxid) + "</textarea></details>"
     : "";
-  const sellRails = ["poc", "kusdt"]
-    .map((id) => {
-      const label = id === "poc" ? "Sell to POCencept" : "Sell to KUSDT";
-      return '<button type="button" class="buy" data-paper-sell="' + id + '">' + esc(label) + "</button>";
-    })
-    .join("");
+  const sellRails = '<button type="button" class="buy" data-paper-sell="poc">Sell to K Dollar</button>';
   const openBtn = rail === "poc" || rail === "kusdt" || rail === "kas"
-    ? '<button type="button" class="buy" data-paper-open="' + esc(rail) + '">Open escrow ' + esc(chosen ? chosen.ticker : "HASH") + "</button>"
+    ? '<button type="button" class="buy" data-paper-open="' + esc(rail) + '">Open escrow ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>"
     : "";
   const mine = String((state.id && state.id.address) || "").toLowerCase();
   const escrowRows = ((book.escrows || []).filter((row) => String(row.address || "").toLowerCase() === mine))
@@ -5538,8 +5532,8 @@ function paintPaper() {
     '<div class="dex-box"><div class="dex-box-top"><span>Shares</span></div>' +
     '<input id="paper-shares" class="dex-amt" inputmode="numeric" spellcheck="false" autocomplete="off" value="' + esc(String(shares)) + '">' +
     "</div>" +
-    '<p><strong>' + esc(chosen ? chosen.ticker : "HASH") + "</strong> " + esc(formatCents(due)) + " on this ledger · " + esc(kas) + "</p>" +
-    '<button type="button" class="dex-go" data-paper-buy="' + esc(rail) + '">Buy ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
+    '<p><strong>' + esc(chosen ? chosen.ticker : "TESLA") + "</strong> " + esc(formatCents(due)) + " on this ledger · " + esc(kas) + "</p>" +
+    '<button type="button" class="dex-go" data-paper-buy="' + esc(rail) + '">Buy ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>" +
     openBtn +
     buyKas +
     escrowRows +
@@ -5547,9 +5541,9 @@ function paintPaper() {
     '<div class="dex-box"><div class="dex-box-top"><span>Transfer to</span></div>' +
     '<input id="paper-to" class="dex-amt" spellcheck="false" autocomplete="off" placeholder="kaspatest:…" value="' + esc(paperTo) + '">' +
     "</div>" +
-    '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
-    '<button type="button" class="buy" data-paper-redeem="1">Redeem ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
-    '<p class="fine">Buy and open escrow with tKAS, POCencept, or KUSDT. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel and refunds POCencept or KUSDT. A tKAS escrow fills or stays. Redeem is Argent Paper.redeem and burns the live share (emits none). Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. Not a company share. Not Kaspa core.</p>' +
+    '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>" +
+    '<button type="button" class="buy" data-paper-redeem="1">Redeem ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>" +
+    '<p class="fine">Buy and open escrow with tKAS or K Dollar. Buy, hold, sell. No perpetuals. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel and refunds K Dollar. A tKAS escrow fills or stays. Redeem is Argent Paper.redeem and burns the live share (emits none). Sell back to K Dollar. Transfer is Argent Paper.transfer. Classroom TESLA, SPACEX, NVIDIA. Not a company share. Not Kaspa core.</p>' +
     "</div>" +
     '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
     "</div></div></div>";
@@ -5590,7 +5584,7 @@ async function buyPaper(rail) {
   }
   const pay = rail === "olaf" ? "poc" : payRail(rail);
   if (pay !== "kas" && pay !== "poc" && pay !== "kusdt") {
-    say("Pick tKAS, POCencept, or KUSDT.", true);
+    say("Pick tKAS or K Dollar.", true);
     return;
   }
   spendBusy = true;
@@ -7348,7 +7342,7 @@ panel.addEventListener("click", (ev) => {
   if (state.mode === "paper") {
     const pick = ev.target.closest("[data-paper]");
     if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]") && !ev.target.closest("[data-paper-transfer]") && !ev.target.closest("[data-paper-redeem]") && !ev.target.closest("[data-paper-open]") && !ev.target.closest("[data-paper-fill]") && !ev.target.closest("[data-paper-cancel]")) {
-      paperPick = pick.getAttribute("data-paper") || "hash";
+      paperPick = pick.getAttribute("data-paper") || "tesla";
       const sharesBox = document.getElementById("paper-shares");
       if (sharesBox) paperShares = sharesBox.value.trim() || "1";
       const toBox = document.getElementById("paper-to");

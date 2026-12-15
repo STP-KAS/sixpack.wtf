@@ -100,13 +100,11 @@ export const SHOPS = [
     id: "paper",
     name: "Quill's Paper",
     keeper: "Quill",
-    line: "Testnet paper. Not a security. Not a company share. Buy HASH, DAG, BPS, TOC, or POW with tKAS, POCencept, or KUSDT. Argent Floor quotes. An escrow Paper fills into a live share.",
+    line: "Testnet paper. Not a security. Not a company share. Buy TESLA, SPACEX, or NVIDIA with tKAS or K Dollar. Buy, hold, sell. No perpetuals. Argent Floor quotes. An escrow Paper fills into a live share.",
     items: [
-      { sku: "hash", name: "HASH", cents: 25 },
-      { sku: "dag", name: "DAG", cents: 40 },
-      { sku: "bps", name: "BPS", cents: 10 },
-      { sku: "toc", name: "TOC", cents: 80 },
-      { sku: "pow", name: "POW", cents: 15 },
+      { sku: "tesla", name: "TESLA", cents: 25 },
+      { sku: "spacex", name: "SPACEX", cents: 40 },
+      { sku: "nvidia", name: "NVIDIA", cents: 15 },
     ],
   },
 ];

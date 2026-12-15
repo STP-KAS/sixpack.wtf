@@ -1,6 +1,6 @@
 /** Move SquarePeg locks one transaction at a time. Practice coins and older reserve rows stay on the ledger. */
 
-import { MAX_REDEEM_SOMPI } from "./money.mjs";
+import { MAX_REDEEM_SOMPI, classroomRail } from "./money.mjs";
 import { applyChainLock, applyChainMove, applyExchange, applyFreeze, applyRedeem, attachTxid, publicAccount } from "./ledger.mjs";
 import { afterMove, findPending, planTake, readPending, savePending, shortMessage } from "./peg-book.mjs";
 
@@ -40,6 +40,7 @@ function lockRecord(pending, seen) {
 }
 
 export async function openGuestLock({ pegLock, guests, address, token, rail, sompi, usdPerKas, getState, setState, now }) {
+  rail = classroomRail(rail);
   if (!pegLock) return null;
   let pending = findPending(getState(), address, rail, sompi);
   if (!pending) {
@@ -239,7 +240,8 @@ export async function settleFreeze({ pegLock, guests, address, token, frozen, ge
   return { status: 200, body: out.result };
 }
 
-export async function settleSpend({ pegLock, guests, address, token, rail, cents, getState, setState, now }) {
+export async function settleSpend({ pegLock, guests, address, token, rail, cents, getState, setState, now, water }) {
+  rail = classroomRail(rail);
   if (rail !== "poc" && rail !== "kusdt") return null;
   const account = (getState().accounts && getState().accounts[String(address).toLowerCase()]) || {};
   if (rail === "kusdt" && account.kusdtFrozen) {
@@ -254,7 +256,7 @@ export async function settleSpend({ pegLock, guests, address, token, rail, cents
   let sompi = 0n;
   let prepaid = 0n;
   for (const take of plan.chain) {
-    const paid = await pegLock.spend({ lock: take.row, ownerKey: session.key, take: take.take, ownerAddress: address });
+    const paid = await pegLock.spend({ lock: take.row, ownerKey: session.key, take: take.take, ownerAddress: address, water: !!water });
     txids.push(paid.txid);
     sompi += take.pay;
     prepaid += take.take;
