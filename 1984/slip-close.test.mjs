@@ -48,11 +48,13 @@ test("the landing gate takes a funded test address", () => {
   assert.doesNotMatch(gateHtml, /benchmark/);
   assert.doesNotMatch(gateHtml, /Wallet sign-in comes later/);
   assert.match(html, /With tKAS you can go to the bank and swap for K Dollar\./);
+  assert.match(html, /This wallet follows/);
+  assert.match(html, /shorless\.com\/how-it-works/);
   assert.doesNotMatch(html, /id="gate-kasware"/);
   assert.doesNotMatch(html, /id="gate-kastle"/);
   assert.match(html, /The same browser gets the same funded wallet/);
   assert.match(html, /cannot tell it is the same browser/);
-  assert.match(html, /1984\/client\.mjs\?v=210/);
+  assert.match(html, /1984\/client\.mjs\?v=211/);
   assert.match(client, /Use a funded test address/);
   assert.match(client, /With tKAS you can go to the bank/);
   assert.doesNotMatch(sliceFn(client, "paintChrome"), /id="use-kasware"/);
@@ -244,7 +246,7 @@ test("the balances stay in a clear bar under the site tabs", () => {
   assert.match(bar, /id="bar-bank" class="bar-bank">Bank<\/button>/);
   assert.doesNotMatch(html.slice(stageAt, stageAt + 400), /id="bar"/);
   assert.match(html, /1984\.css\?v=91/);
-  assert.match(html, /1984\/client\.mjs\?v=210/);
+  assert.match(html, /1984\/client\.mjs\?v=211/);
   const chrome = sliceFn(client, "paintChrome");
   assert.match(chrome, /id="bar-bank" class="bar-bank/);
   assert.match(chrome, />Bank<\/button>/);

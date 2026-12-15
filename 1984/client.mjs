@@ -17,7 +17,7 @@ import {
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
 import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=17";
-import { SHORLESS_NOTE, shorlessGateHtml } from "./shorless-note.mjs?v=1";
+import { SHORLESS_NOTE, shorlessGateHtml } from "./shorless-note.mjs?v=2";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
