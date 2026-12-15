@@ -42,6 +42,7 @@ import {
   redeemShares,
   stepQuote,
 } from "./paper.mjs";
+import { verifyFloorQuote } from "./floor-oracle.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -1385,9 +1386,22 @@ export function applyPaperRedeem(state, input, now) {
   };
 }
 
-export function applyPaperQuote(state, input) {
+export async function applyPaperQuote(state, input) {
   const row = paperById(input.paper);
   if (!row) throw new Error("That paper is not on this floor.");
+  if (!input.oracleSig || !input.oraclePk) {
+    throw new Error("The floor oracle did not sign this quote.");
+  }
+  const nowCents = quoteCents(state, row.id);
+  const seq = (state.paper && state.paper.quotes && state.paper.quotes[row.id] && state.paper.quotes[row.id].seq) || "0";
+  const checked = await verifyFloorQuote({
+    paper: row.id,
+    cents: input.cents,
+    nowCents,
+    seq,
+    oracleSig: input.oracleSig,
+    oraclePk: input.oraclePk,
+  });
   const out = stepQuote(state, input);
   return {
     state: out.state,
@@ -1397,6 +1411,9 @@ export function applyPaperQuote(state, input) {
       ticker: row.ticker,
       cents: out.result.cents,
       seq: out.result.seq,
+      oracle: true,
+      quote: "checkSig",
+      oracleId: checked.oracleId,
       book: publicPaper(out.state),
     },
   };

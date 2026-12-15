@@ -81,6 +81,7 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
+import { signFloorQuote } from "./floor-oracle.mjs";
 import { paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
@@ -831,7 +832,29 @@ export function create1984Service(deps) {
 
   async function quotePaper(body) {
     return await queue(async () => {
-      const out = applyPaperQuote(state, { paper: body.paper, cents: body.cents });
+      const row = paperById(body && body.paper);
+      if (!row) throw new Error("That paper is not on this floor.");
+      const nowCents = quoteCents(state, row.id);
+      const seq =
+        (state.paper && state.paper.quotes && state.paper.quotes[row.id] && state.paper.quotes[row.id].seq) || "0";
+      let oracleSig = body && body.oracleSig;
+      let oraclePk = body && body.oraclePk;
+      if (!oracleSig || !oraclePk) {
+        const signed = await signFloorQuote({
+          paper: row.id,
+          cents: body && body.cents,
+          nowCents,
+          seq,
+        });
+        oracleSig = signed.oracleSig;
+        oraclePk = signed.oraclePk;
+      }
+      const out = await applyPaperQuote(state, {
+        paper: body.paper,
+        cents: body.cents,
+        oracleSig,
+        oraclePk,
+      });
       state = out.state;
       deps.save(state);
       return { status: 200, body: out.result };

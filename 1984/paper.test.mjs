@@ -17,7 +17,8 @@ import {
   publicPaper,
   stepQuote,
 } from "./ledger.mjs";
-import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById } from "./paper.mjs";
+import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById, quoteCents } from "./paper.mjs";
+import { otherOraclePriv, signFloorQuote } from "./floor-oracle.mjs";
 import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
@@ -132,6 +133,37 @@ test("the floor oracle refuses a quote step larger than 25 percent", () => {
   assert.throws(() => stepQuote(state, { paper: "hash", cents: "19" }), /25 percent/);
   const down = stepQuote(state, { paper: "hash", cents: "20" });
   assert.equal(down.result.cents, "20");
+});
+
+test("Floor.quote refuses a signature from another key", async () => {
+  const state = freshState();
+  const nowCents = quoteCents(state, "bps");
+  const foreign = await signFloorQuote({
+    paper: "bps",
+    cents: "12",
+    nowCents,
+    seq: "0",
+    priv: otherOraclePriv(),
+  });
+  await assert.rejects(
+    () =>
+      applyPaperQuote(state, {
+        paper: "bps",
+        cents: "12",
+        oracleSig: foreign.oracleSig,
+        oraclePk: foreign.oraclePk,
+      }),
+    /not this floor/
+  );
+  const ok = await signFloorQuote({ paper: "bps", cents: "12", nowCents, seq: "0" });
+  const quoted = await applyPaperQuote(state, {
+    paper: "bps",
+    cents: "12",
+    oracleSig: ok.oracleSig,
+    oraclePk: ok.oraclePk,
+  });
+  assert.equal(quoted.result.cents, "12");
+  assert.equal(quoted.result.oracle, true);
 });
 
 test("Paper.transfer moves shares and leaves supply put", () => {
@@ -311,8 +343,26 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   const over = await post(svc, "/api/1984/paper/quote", { paper: "hash", cents: "40" });
   assert.equal(over.status, 400);
   assert.match(over.body.error, /25 percent/);
-  const quoted = applyPaperQuote(freshState(), { paper: "bps", cents: "12" });
+  const fresh = freshState();
+  const signed = await signFloorQuote({
+    paper: "bps",
+    cents: "12",
+    nowCents: quoteCents(fresh, "bps"),
+    seq: "0",
+  });
+  const quoted = await applyPaperQuote(fresh, {
+    paper: "bps",
+    cents: "12",
+    oracleSig: signed.oracleSig,
+    oraclePk: signed.oraclePk,
+  });
   assert.equal(quoted.result.cents, "12");
+  assert.equal(quoted.result.oracle, true);
+  assert.equal(quoted.result.quote, "checkSig");
+  await assert.rejects(
+    () => applyPaperQuote(freshState(), { paper: "bps", cents: "12" }),
+    /did not sign this quote/
+  );
   const opened = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
   assert.equal(opened.status, 200);
   assert.equal(opened.body.filled, false);
@@ -342,6 +392,8 @@ test("the paper desk answers on the till and takes practice POCencept", async ()
   assert.equal(home.status, 200);
   assert.equal(home.body.papers.argent.app, "PaperHall");
   assert.equal(home.body.papers.argent.pin, ARGENT_PIN);
+  assert.equal(home.body.papers.argent.oracle, true);
+  assert.equal(home.body.papers.argent.quote, "checkSig");
   const listed = await svc.handle({
     method: "GET",
     pathname: "/api/1984/paper",

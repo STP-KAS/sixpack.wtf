@@ -81,7 +81,14 @@ export function publicPaper(state) {
   return {
     ok: true,
     network: "testnet-10",
-    argent: { pin: ARGENT_PIN, app: ARGENT_APP, ots: OTS_CHAIN, source: "1984/covenant/paper/paper.ag" },
+    argent: {
+      pin: ARGENT_PIN,
+      app: ARGENT_APP,
+      ots: OTS_CHAIN,
+      source: "1984/covenant/paper/paper.ag",
+      oracle: true,
+      quote: "checkSig",
+    },
     note: PAPER_NOTE,
     papers: PAPERS.map((row) => ({
       id: row.id,

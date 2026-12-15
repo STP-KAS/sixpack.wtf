@@ -1,0 +1,121 @@
+/** Desk Floor oracle for Paper Hall. Testnet classroom. Not a market.
+ *  paper.ag Floor.quote requires blake2b(oracle_pk) == oracle and checkSig.
+ *  This till verifies a BIP-340 signature over that quote step.
+ *  FIXTURE_ORACLE_PRIV is a debugger scalar. Never fund it. Never print it. */
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const FLOOR_QUOTE_TAG = "K1984/floor/quote";
+
+const FIXTURE_ORACLE_PRIV = Uint8Array.from([
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+]);
+
+const kit = path.join(path.dirname(fileURLToPath(import.meta.url)), "statement-kit", "node_modules");
+let noblePromise;
+
+function loadNoble() {
+  if (!noblePromise) {
+    const curves = pathToFileURL(path.join(kit, "@noble", "curves", "esm", "secp256k1.js")).href;
+    const blake2 = pathToFileURL(path.join(kit, "@noble", "hashes", "esm", "blake2b.js")).href;
+    noblePromise = Promise.all([import(curves), import(blake2)]).then(([c, b2]) => ({
+      schnorr: c.schnorr,
+      blake2b: b2.blake2b,
+    }));
+  }
+  return noblePromise;
+}
+
+function hexToBytes(text) {
+  const hex = String(text || "").toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]*$/.test(hex) || hex.length % 2) throw new Error("That oracle field is not hex.");
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function u64le(value) {
+  const n = BigInt(value || 0);
+  if (n < 0n) throw new Error("A quote field cannot be negative.");
+  const out = new Uint8Array(8);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, Number(n & 0xffffffffn), true);
+  view.setUint32(4, Number((n >> 32n) & 0xffffffffn), true);
+  return out;
+}
+
+export function quotePreimage({ paper, cents, nowCents, seq }) {
+  const tag = new TextEncoder().encode(FLOOR_QUOTE_TAG);
+  const id = new TextEncoder().encode(String(paper || "").toLowerCase());
+  const out = new Uint8Array(tag.length + id.length + 24);
+  out.set(tag, 0);
+  out.set(id, tag.length);
+  out.set(u64le(cents), tag.length + id.length);
+  out.set(u64le(nowCents), tag.length + id.length + 8);
+  out.set(u64le(seq), tag.length + id.length + 16);
+  return out;
+}
+
+export async function floorOraclePub(priv = FIXTURE_ORACLE_PRIV) {
+  const { schnorr } = await loadNoble();
+  return schnorr.getPublicKey(priv);
+}
+
+export async function floorOracleId(priv = FIXTURE_ORACLE_PRIV) {
+  const { blake2b } = await loadNoble();
+  return blake2b(await floorOraclePub(priv), { dkLen: 32 });
+}
+
+export async function floorOracleIdHex(priv = FIXTURE_ORACLE_PRIV) {
+  return bytesToHex(await floorOracleId(priv));
+}
+
+export async function signFloorQuote({ paper, cents, nowCents, seq, priv = FIXTURE_ORACLE_PRIV }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const preimage = quotePreimage({ paper, cents, nowCents, seq });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  const pk = schnorr.getPublicKey(priv);
+  const sig = schnorr.sign(digest, priv);
+  return {
+    tag: FLOOR_QUOTE_TAG,
+    paper: String(paper || "").toLowerCase(),
+    cents: String(cents),
+    nowCents: String(nowCents),
+    seq: String(seq || "0"),
+    digest: bytesToHex(digest),
+    oracleSig: bytesToHex(sig),
+    oraclePk: bytesToHex(pk),
+    oracleId: bytesToHex(blake2b(pk, { dkLen: 32 })),
+  };
+}
+
+export async function verifyFloorQuote({ paper, cents, nowCents, seq, oracleSig, oraclePk, expectedId }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const pk = hexToBytes(oraclePk);
+  const sig = hexToBytes(oracleSig);
+  if (pk.length !== 32) throw new Error("That oracle key is not 32 bytes.");
+  if (sig.length !== 64) throw new Error("That oracle signature is not 64 bytes.");
+  const id = blake2b(pk, { dkLen: 32 });
+  const want = expectedId ? hexToBytes(expectedId) : await floorOracleId();
+  if (want.length !== 32 || bytesToHex(id) !== bytesToHex(want)) {
+    throw new Error("That oracle is not this floor.");
+  }
+  const preimage = quotePreimage({ paper, cents, nowCents, seq });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  if (!schnorr.verify(sig, digest, pk)) {
+    throw new Error("The floor oracle did not sign this quote.");
+  }
+  return { ok: true, oracleId: bytesToHex(id), oraclePk: bytesToHex(pk) };
+}
+
+export function otherOraclePriv() {
+  const priv = new Uint8Array(FIXTURE_ORACLE_PRIV);
+  priv[31] = 2;
+  return priv;
+}
