@@ -1,13 +1,15 @@
-/** Desk Floor oracle for Paper Hall. Testnet classroom. Not a market.
+/** Desk Floor oracle and Paper owner keys for Paper Hall. Testnet classroom. Not a market.
  *  paper.ag Floor.quote and Floor.open require blake2b(oracle_pk) == oracle and checkSig.
- *  This till verifies a BIP-340 signature over that quote step and that open.
- *  FIXTURE_ORACLE_PRIV is a debugger scalar. Never fund it. Never print it. */
+ *  paper.ag Paper.fill requires blake2b(owner_pk) == owner and checkSig (tickets.ag redeem).
+ *  This till verifies BIP-340 over those messages. FIXTURE_ORACLE_PRIV is a debugger scalar.
+ *  Never fund it. Never print it. */
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const FLOOR_QUOTE_TAG = "K1984/floor/quote";
 export const FLOOR_OPEN_TAG = "K1984/floor/open";
+export const PAPER_FILL_TAG = "K1984/paper/fill";
 
 const FIXTURE_ORACLE_PRIV = Uint8Array.from([
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -173,4 +175,87 @@ export function otherOraclePriv() {
   const priv = new Uint8Array(FIXTURE_ORACLE_PRIV);
   priv[31] = 2;
   return priv;
+}
+
+function asPriv(bytes) {
+  const out = new Uint8Array(bytes);
+  if (out.every((b) => b === 0)) out[31] = 1;
+  return out;
+}
+
+export async function paperOwnerPriv(address, seed = FIXTURE_ORACLE_PRIV) {
+  const { blake2b } = await loadNoble();
+  const enc = new TextEncoder();
+  const tag = enc.encode("K1984/paper/owner");
+  const addr = enc.encode(String(address || "").toLowerCase());
+  const msg = new Uint8Array(tag.length + addr.length);
+  msg.set(tag, 0);
+  msg.set(addr, tag.length);
+  return asPriv(blake2b(msg, { dkLen: 32, key: seed }));
+}
+
+export async function paperOwnerId(address, seed = FIXTURE_ORACLE_PRIV) {
+  const { schnorr, blake2b } = await loadNoble();
+  const pk = schnorr.getPublicKey(await paperOwnerPriv(address, seed));
+  return blake2b(pk, { dkLen: 32 });
+}
+
+export async function paperOwnerIdHex(address, seed = FIXTURE_ORACLE_PRIV) {
+  return bytesToHex(await paperOwnerId(address, seed));
+}
+
+export function fillPreimage({ escrow, paper, shares, live, address }) {
+  const enc = new TextEncoder();
+  const tag = enc.encode(PAPER_FILL_TAG);
+  const id = enc.encode(String(escrow || ""));
+  const ticker = enc.encode(String(paper || "").toLowerCase());
+  const buyer = enc.encode(String(address || "").toLowerCase());
+  const out = new Uint8Array(tag.length + id.length + ticker.length + 16 + buyer.length);
+  out.set(tag, 0);
+  out.set(id, tag.length);
+  out.set(ticker, tag.length + id.length);
+  out.set(u64le(shares), tag.length + id.length + ticker.length);
+  out.set(u64le(live), tag.length + id.length + ticker.length + 8);
+  out.set(buyer, tag.length + id.length + ticker.length + 16);
+  return out;
+}
+
+export async function signPaperFill({ escrow, paper, shares, live, address, priv }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const key = priv || (await paperOwnerPriv(address));
+  const preimage = fillPreimage({ escrow, paper, shares, live, address });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  const pk = schnorr.getPublicKey(key);
+  const sig = schnorr.sign(digest, key);
+  return {
+    tag: PAPER_FILL_TAG,
+    escrow: String(escrow || ""),
+    paper: String(paper || "").toLowerCase(),
+    shares: String(shares),
+    live: String(live),
+    address: String(address || "").toLowerCase(),
+    digest: bytesToHex(digest),
+    ownerSig: bytesToHex(sig),
+    ownerPk: bytesToHex(pk),
+    ownerId: bytesToHex(blake2b(pk, { dkLen: 32 })),
+  };
+}
+
+export async function verifyPaperFill({ escrow, paper, shares, live, address, ownerSig, ownerPk, expectedId }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const pk = hexToBytes(ownerPk);
+  const sig = hexToBytes(ownerSig);
+  if (pk.length !== 32) throw new Error("That owner key is not 32 bytes.");
+  if (sig.length !== 64) throw new Error("That owner signature is not 64 bytes.");
+  const id = blake2b(pk, { dkLen: 32 });
+  const want = expectedId ? hexToBytes(expectedId) : await paperOwnerId(address);
+  if (want.length !== 32 || bytesToHex(id) !== bytesToHex(want)) {
+    throw new Error("That key is not this paper's owner.");
+  }
+  const preimage = fillPreimage({ escrow, paper, shares, live, address });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  if (!schnorr.verify(sig, digest, pk)) {
+    throw new Error("The paper owner did not sign this fill.");
+  }
+  return { ok: true, ownerId: bytesToHex(id), ownerPk: bytesToHex(pk) };
 }

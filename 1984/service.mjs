@@ -81,8 +81,8 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
-import { signFloorOpen, signFloorQuote, verifyFloorOpen } from "./floor-oracle.mjs";
-import { paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
+import { signFloorOpen, signFloorQuote, signPaperFill, verifyFloorOpen, verifyPaperFill } from "./floor-oracle.mjs";
+import { escrowById, paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
 const DISCLAIMER =
@@ -989,8 +989,40 @@ export function create1984Service(deps) {
   }
 
   async function fillPaper(address, body) {
+    if (body && body.ownerSig && body.ownerPk) {
+      await queue(async () => {
+        const row = escrowById(state, body.escrow);
+        if (!row) throw new Error("That escrow is not on this floor.");
+        const ownerId = row.ownerId || undefined;
+        await verifyPaperFill({
+          escrow: String(row.id),
+          paper: row.paper,
+          shares: String(row.shares),
+          live: String(row.live),
+          address,
+          ownerSig: body.ownerSig,
+          ownerPk: body.ownerPk,
+          expectedId: ownerId,
+        });
+      });
+    }
     return await queue(async () => {
-      const out = applyPaperFill(state, { address, escrow: body.escrow }, deps.now());
+      let ownerSig = body && body.ownerSig;
+      let ownerPk = body && body.ownerPk;
+      if (!ownerSig || !ownerPk) {
+        const row = escrowById(state, body.escrow);
+        if (!row) throw new Error("That escrow is not on this floor.");
+        const signed = await signPaperFill({
+          escrow: String(row.id),
+          paper: row.paper,
+          shares: String(row.shares),
+          live: String(row.live),
+          address,
+        });
+        ownerSig = signed.ownerSig;
+        ownerPk = signed.ownerPk;
+      }
+      const out = await applyPaperFill(state, { address, escrow: body.escrow, ownerSig, ownerPk }, deps.now());
       state = out.state;
       deps.save(state);
       return { status: 200, body: out.result };

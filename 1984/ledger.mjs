@@ -29,6 +29,7 @@ import {
   cancelOpen,
   creditShares,
   debitShares,
+  escrowById,
   fillOpen,
   moveFilledEscrows,
   paperById,
@@ -42,7 +43,7 @@ import {
   redeemShares,
   stepQuote,
 } from "./paper.mjs";
-import { verifyFloorOpen, verifyFloorQuote } from "./floor-oracle.mjs";
+import { paperOwnerIdHex, verifyFloorOpen, verifyFloorQuote, verifyPaperFill } from "./floor-oracle.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -1237,12 +1238,14 @@ export async function applyPaperOpen(state, input, now) {
     txid = input.chainTxid || "";
   }
   bumpSpent(account, today, cents);
+  const ownerId = await paperOwnerIdHex(address);
   const escrowId = recordOpen(next, {
     address,
     paper: row.id,
     shares: String(shares),
     cents: String(cents),
     rail: input.rail,
+    ownerId,
   });
   const receipt = pushReceipt(next, account, {
     at: now,
@@ -1281,11 +1284,28 @@ export async function applyPaperOpen(state, input, now) {
   };
 }
 
-export function applyPaperFill(state, input, now) {
+export async function applyPaperFill(state, input, now) {
   const address = assertTestnet(input.address);
+  if (!input.ownerSig || !input.ownerPk) {
+    throw new Error("The paper owner did not sign this fill.");
+  }
+  const peek = escrowById(state, input.escrow);
+  if (!peek) throw new Error("That escrow is not on this floor.");
+  const ownerId = peek.ownerId || (await paperOwnerIdHex(address));
+  const checked = await verifyPaperFill({
+    escrow: String(peek.id),
+    paper: peek.paper,
+    shares: String(peek.shares),
+    live: String(peek.live),
+    address,
+    ownerSig: input.ownerSig,
+    ownerPk: input.ownerPk,
+    expectedId: ownerId,
+  });
   const next = clone(state);
   ensure(next, address);
   const row = fillOpen(next, input.escrow, address);
+  if (!row.ownerId) row.ownerId = checked.ownerId;
   const paper = paperById(row.paper);
   const account = ensure(next, address);
   const receipt = pushReceipt(next, account, {
@@ -1308,6 +1328,9 @@ export function applyPaperFill(state, input, now) {
       ticker: paper ? paper.ticker : row.paper,
       shares: row.shares,
       cents: row.cents,
+      owner: true,
+      fill: "checkSig",
+      ownerId: checked.ownerId,
       receipt,
       account: publicAccount(next, address),
       book: publicPaper(next),

@@ -18,7 +18,7 @@ import {
   stepQuote,
 } from "./ledger.mjs";
 import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById, quoteCents } from "./paper.mjs";
-import { otherOraclePriv, signFloorOpen, signFloorQuote } from "./floor-oracle.mjs";
+import { otherOraclePriv, signFloorOpen, signFloorQuote, signPaperFill } from "./floor-oracle.mjs";
 import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
@@ -72,6 +72,23 @@ async function signedOpen(state, input, now, priv) {
   return applyPaperOpen(
     state,
     { ...input, oracleSig: signed.oracleSig, oraclePk: signed.oraclePk },
+    now
+  );
+}
+
+async function signedFill(state, input, now, priv) {
+  const row = state.paper.escrows[String(input.escrow)];
+  const signed = await signPaperFill({
+    escrow: String(row.id),
+    paper: row.paper,
+    shares: row.shares,
+    live: row.live,
+    address: input.address,
+    priv,
+  });
+  return applyPaperFill(
+    state,
+    { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
     now
   );
 }
@@ -248,8 +265,10 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
     { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
     NOW
   );
-  const filled = applyPaperFill(again.state, { address: USER, escrow: again.result.escrow }, NOW);
+  const filled = await signedFill(again.state, { address: USER, escrow: again.result.escrow }, NOW);
   assert.equal(filled.result.filled, true);
+  assert.equal(filled.result.fill, "checkSig");
+  assert.equal(filled.result.owner, true);
   assert.equal(publicAccount(filled.state, USER).paper.hash, "1");
   assert.equal(publicPaper(filled.state).papers.find((row) => row.id === "hash").supply, "1");
   assert.equal(publicPaper(filled.state).escrows.length, 0);
@@ -311,8 +330,9 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", async ()
   assert.equal(opened.result.live, 1);
   assert.equal(opened.result.cents, "10");
   assert.equal(publicPaper(opened.state).escrows[0].rail, "kas");
-  const filled = applyPaperFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  const filled = await signedFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(filled.result.filled, true);
+  assert.equal(filled.result.fill, "checkSig");
   assert.equal(publicAccount(filled.state, USER).paper.bps, "1");
   const burned = applyPaperRedeem(filled.state, { address: USER, paper: "bps", shares: "1" }, NOW);
   assert.equal(burned.result.redeemed, true);
@@ -378,6 +398,28 @@ test("Floor.open refuses a signature from another key", async () => {
   assert.equal(opened.result.live, 1);
 });
 
+test("Paper.fill refuses a signature from another key", async () => {
+  const opened = await signedOpen(
+    applyPractice(freshState(), { address: USER }, NOW).state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  await assert.rejects(
+    () => signedFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW, otherOraclePriv()),
+    /not this paper's owner/
+  );
+  await assert.rejects(
+    () => applyPaperFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
+    /did not sign this fill/
+  );
+  const filled = await signedFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(filled.result.ok, true);
+  assert.equal(filled.result.filled, true);
+  assert.equal(filled.result.live, 2);
+  assert.equal(filled.result.fill, "checkSig");
+  assert.equal(filled.result.owner, true);
+});
+
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
   const { svc } = desk();
   const purse = await post(svc, "/api/1984/practice", {});
@@ -441,10 +483,27 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   const cancelled = await post(svc, "/api/1984/paper/cancel", { escrow: opened.body.escrow });
   assert.equal(cancelled.status, 200);
   const opened2 = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
+  const foreignFill = await signPaperFill({
+    escrow: opened2.body.escrow,
+    paper: "dag",
+    shares: "1",
+    live: "1",
+    address: USER,
+    priv: otherOraclePriv(),
+  });
+  const badFill = await post(svc, "/api/1984/paper/fill", {
+    escrow: opened2.body.escrow,
+    ownerSig: foreignFill.ownerSig,
+    ownerPk: foreignFill.ownerPk,
+  });
+  assert.equal(badFill.status, 400);
+  assert.match(badFill.body.error, /not this paper's owner/);
   const filled = await post(svc, "/api/1984/paper/fill", { escrow: opened2.body.escrow });
   assert.equal(filled.status, 200);
   assert.equal(filled.body.filled, true);
   assert.equal(filled.body.ticker, "DAG");
+  assert.equal(filled.body.fill, "checkSig");
+  assert.equal(filled.body.owner, true);
   const burned = await post(svc, "/api/1984/paper/redeem", { escrow: opened2.body.escrow });
   assert.equal(burned.status, 200);
   assert.equal(burned.body.redeemed, true);
@@ -467,6 +526,7 @@ test("the paper desk answers on the till and takes practice POCencept", async ()
   assert.equal(home.body.papers.argent.oracle, true);
   assert.equal(home.body.papers.argent.quote, "checkSig");
   assert.equal(home.body.papers.argent.open, "checkSig");
+  assert.equal(home.body.papers.argent.fill, "checkSig");
   const listed = await svc.handle({
     method: "GET",
     pathname: "/api/1984/paper",

@@ -89,6 +89,7 @@ export function publicPaper(state) {
       oracle: true,
       quote: "checkSig",
       open: "checkSig",
+      fill: "checkSig",
     },
     note: PAPER_NOTE,
     papers: PAPERS.map((row) => ({
@@ -187,6 +188,7 @@ export function recordOpen(state, input) {
     rail: input.rail,
     live: ESCROW,
     serial: id,
+    ownerId: input.ownerId || "",
   };
   return id;
 }
