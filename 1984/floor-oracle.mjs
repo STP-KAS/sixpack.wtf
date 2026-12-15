@@ -11,6 +11,8 @@ export const FLOOR_QUOTE_TAG = "K1984/floor/quote";
 export const FLOOR_OPEN_TAG = "K1984/floor/open";
 export const PAPER_FILL_TAG = "K1984/paper/fill";
 export const PAPER_CANCEL_TAG = "K1984/paper/cancel";
+export const PAPER_TRANSFER_TAG = "K1984/paper/transfer";
+export const PAPER_REDEEM_TAG = "K1984/paper/redeem";
 
 const FIXTURE_ORACLE_PRIV = Uint8Array.from([
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -205,19 +207,21 @@ export async function paperOwnerIdHex(address, seed = FIXTURE_ORACLE_PRIV) {
   return bytesToHex(await paperOwnerId(address, seed));
 }
 
-function actionPreimage(tagStr, { escrow, paper, shares, live, address }) {
+function actionPreimage(tagStr, { escrow, paper, shares, live, address, extra }) {
   const enc = new TextEncoder();
   const tag = enc.encode(tagStr);
   const id = enc.encode(String(escrow || ""));
   const ticker = enc.encode(String(paper || "").toLowerCase());
   const buyer = enc.encode(String(address || "").toLowerCase());
-  const out = new Uint8Array(tag.length + id.length + ticker.length + 16 + buyer.length);
+  const more = extra ? enc.encode(String(extra).toLowerCase()) : new Uint8Array(0);
+  const out = new Uint8Array(tag.length + id.length + ticker.length + 16 + buyer.length + more.length);
   out.set(tag, 0);
   out.set(id, tag.length);
   out.set(ticker, tag.length + id.length);
   out.set(u64le(shares), tag.length + id.length + ticker.length);
   out.set(u64le(live), tag.length + id.length + ticker.length + 8);
   out.set(buyer, tag.length + id.length + ticker.length + 16);
+  if (more.length) out.set(more, tag.length + id.length + ticker.length + 16 + buyer.length);
   return out;
 }
 
@@ -227,6 +231,14 @@ export function fillPreimage(fields) {
 
 export function cancelPreimage(fields) {
   return actionPreimage(PAPER_CANCEL_TAG, fields);
+}
+
+export function transferPreimage(fields) {
+  return actionPreimage(PAPER_TRANSFER_TAG, fields);
+}
+
+export function redeemPreimage(fields) {
+  return actionPreimage(PAPER_REDEEM_TAG, fields);
 }
 
 export async function signPaperFill({ escrow, paper, shares, live, address, priv }) {
@@ -250,7 +262,7 @@ export async function signPaperFill({ escrow, paper, shares, live, address, priv
   };
 }
 
-async function verifyPaperAction(tag, missing, { escrow, paper, shares, live, address, ownerSig, ownerPk, expectedId }) {
+async function verifyPaperAction(tag, missing, { escrow, paper, shares, live, address, extra, ownerSig, ownerPk, expectedId }) {
   const { schnorr, blake2b } = await loadNoble();
   const pk = hexToBytes(ownerPk);
   const sig = hexToBytes(ownerSig);
@@ -261,7 +273,7 @@ async function verifyPaperAction(tag, missing, { escrow, paper, shares, live, ad
   if (want.length !== 32 || bytesToHex(id) !== bytesToHex(want)) {
     throw new Error("That key is not this paper's owner.");
   }
-  const preimage = actionPreimage(tag, { escrow, paper, shares, live, address });
+  const preimage = actionPreimage(tag, { escrow, paper, shares, live, address, extra });
   const digest = blake2b(preimage, { dkLen: 32 });
   if (!schnorr.verify(sig, digest, pk)) {
     throw new Error(missing);
@@ -296,4 +308,59 @@ export async function signPaperCancel({ escrow, paper, shares, live, address, pr
 
 export async function verifyPaperCancel(input) {
   return verifyPaperAction(PAPER_CANCEL_TAG, "The paper owner did not sign this cancel.", input);
+}
+
+export async function signPaperTransfer({ escrow, paper, shares, live, address, to, priv }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const key = priv || (await paperOwnerPriv(address));
+  const extra = String(to || "").toLowerCase();
+  const preimage = transferPreimage({ escrow, paper, shares, live, address, extra });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  const pk = schnorr.getPublicKey(key);
+  const sig = schnorr.sign(digest, key);
+  return {
+    tag: PAPER_TRANSFER_TAG,
+    escrow: String(escrow || ""),
+    paper: String(paper || "").toLowerCase(),
+    shares: String(shares),
+    live: String(live),
+    address: String(address || "").toLowerCase(),
+    to: extra,
+    digest: bytesToHex(digest),
+    ownerSig: bytesToHex(sig),
+    ownerPk: bytesToHex(pk),
+    ownerId: bytesToHex(blake2b(pk, { dkLen: 32 })),
+  };
+}
+
+export async function verifyPaperTransfer(input) {
+  return verifyPaperAction(PAPER_TRANSFER_TAG, "The paper owner did not sign this transfer.", {
+    ...input,
+    extra: String(input.to || "").toLowerCase(),
+  });
+}
+
+export async function signPaperRedeem({ escrow, paper, shares, live, address, priv }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const key = priv || (await paperOwnerPriv(address));
+  const preimage = redeemPreimage({ escrow, paper, shares, live, address });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  const pk = schnorr.getPublicKey(key);
+  const sig = schnorr.sign(digest, key);
+  return {
+    tag: PAPER_REDEEM_TAG,
+    escrow: String(escrow || ""),
+    paper: String(paper || "").toLowerCase(),
+    shares: String(shares),
+    live: String(live),
+    address: String(address || "").toLowerCase(),
+    digest: bytesToHex(digest),
+    ownerSig: bytesToHex(sig),
+    ownerPk: bytesToHex(pk),
+    ownerId: bytesToHex(blake2b(pk, { dkLen: 32 })),
+  };
+}
+
+export async function verifyPaperRedeem(input) {
+  return verifyPaperAction(PAPER_REDEEM_TAG, "The paper owner did not sign this redeem.", input);
 }

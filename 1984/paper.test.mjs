@@ -18,7 +18,15 @@ import {
   stepQuote,
 } from "./ledger.mjs";
 import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById, quoteCents } from "./paper.mjs";
-import { otherOraclePriv, signFloorOpen, signFloorQuote, signPaperCancel, signPaperFill } from "./floor-oracle.mjs";
+import {
+  otherOraclePriv,
+  signFloorOpen,
+  signFloorQuote,
+  signPaperCancel,
+  signPaperFill,
+  signPaperRedeem,
+  signPaperTransfer,
+} from "./floor-oracle.mjs";
 import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
@@ -104,6 +112,52 @@ async function signedCancel(state, input, now, priv) {
     priv,
   });
   return applyPaperCancel(
+    state,
+    { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
+    now
+  );
+}
+
+async function signedTransfer(state, input, now, priv) {
+  const signed = await signPaperTransfer({
+    escrow: String(input.escrow || ""),
+    paper: input.paper,
+    shares: input.shares,
+    live: "2",
+    address: input.address,
+    to: input.to,
+    priv,
+  });
+  return applyPaperTransfer(
+    state,
+    { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
+    now
+  );
+}
+
+async function signedRedeem(state, input, now, priv) {
+  let escrow = String(input.escrow || "");
+  let paper = input.paper;
+  let shares = input.shares;
+  let live = "2";
+  if (input.escrow && state.paper && state.paper.escrows) {
+    const row = state.paper.escrows[String(input.escrow)];
+    if (row) {
+      paper = row.paper;
+      shares = row.shares;
+      live = row.live;
+      escrow = String(row.id);
+    }
+  }
+  const signed = await signPaperRedeem({
+    escrow,
+    paper,
+    shares,
+    live,
+    address: input.address,
+    priv,
+  });
+  return applyPaperRedeem(
     state,
     { ...input, ownerSig: signed.ownerSig, ownerPk: signed.ownerPk },
     now
@@ -218,19 +272,20 @@ test("Floor.quote refuses a signature from another key", async () => {
   assert.equal(quoted.result.oracle, true);
 });
 
-test("Paper.transfer moves shares and leaves supply put", () => {
+test("Paper.transfer moves shares and leaves supply put", async () => {
   let state = applyPractice(freshState(), { address: USER }, NOW).state;
   const bought = applyPaperBuy(
     state,
     { address: USER, paper: "hash", shares: "2", rail: "poc", confirmed: true },
     NOW
   );
-  const moved = applyPaperTransfer(
+  const moved = await signedTransfer(
     bought.state,
     { address: USER, to: PEER, paper: "hash", shares: "1" },
     NOW
   );
   assert.equal(moved.result.ok, true);
+  assert.equal(moved.result.transfer, "checkSig");
   assert.equal(publicAccount(moved.state, USER).paper.hash, "1");
   assert.equal(publicAccount(moved.state, PEER).paper.hash, "1");
   assert.equal(publicPaper(moved.state).papers.find((row) => row.id === "hash").supply, "2");
@@ -245,8 +300,8 @@ test("Paper.transfer moves shares and leaves supply put", () => {
   const left = Object.values(sold.state.paper.escrows || {}).filter((row) => Number(row.live) === 2);
   assert.equal(left.length, 1);
   assert.equal(String(left[0].address).toLowerCase(), USER.toLowerCase());
-  assert.throws(
-    () => applyPaperTransfer(moved.state, { address: USER, to: USER, paper: "hash", shares: "1" }, NOW),
+  await assert.rejects(
+    () => signedTransfer(moved.state, { address: USER, to: USER, paper: "hash", shares: "1" }, NOW),
     /another address/
   );
 });
@@ -268,8 +323,8 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(publicPaper(opened.state).escrows.length, 1);
   assert.equal(publicPaper(opened.state).escrows[0].ticker, "HASH");
   assert.equal(publicAccount(opened.state, USER).poc, "1975");
-  assert.throws(
-    () => applyPaperRedeem(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
+  await assert.rejects(
+    () => signedRedeem(opened.state, { address: USER, escrow: opened.result.escrow }, NOW),
     /cancelled, not redeemed/
   );
   const cancelled = await signedCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
@@ -294,8 +349,9 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
     () => signedCancel(filled.state, { address: USER, escrow: again.result.escrow }, NOW),
     /redeemed, not cancelled/
   );
-  const burned = applyPaperRedeem(filled.state, { address: USER, escrow: again.result.escrow }, NOW);
+  const burned = await signedRedeem(filled.state, { address: USER, escrow: again.result.escrow }, NOW);
   assert.equal(burned.result.redeemed, true);
+  assert.equal(burned.result.redeem, "checkSig");
   assert.equal(burned.result.live, 0);
   assert.equal(publicAccount(burned.state, USER).paper.hash, "0");
   assert.equal(publicAccount(burned.state, USER).poc, "1975");
@@ -352,8 +408,9 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", async ()
   assert.equal(filled.result.filled, true);
   assert.equal(filled.result.fill, "checkSig");
   assert.equal(publicAccount(filled.state, USER).paper.bps, "1");
-  const burned = applyPaperRedeem(filled.state, { address: USER, paper: "bps", shares: "1" }, NOW);
+  const burned = await signedRedeem(filled.state, { address: USER, paper: "bps", shares: "1" }, NOW);
   assert.equal(burned.result.redeemed, true);
+  assert.equal(burned.result.redeem, "checkSig");
   assert.equal(publicAccount(burned.state, USER).paper.bps, "0");
   assert.equal(publicAccount(burned.state, USER).poc, "0");
   assert.equal(publicPaper(burned.state).papers.find((row) => row.id === "bps").supply, "0");
@@ -459,6 +516,44 @@ test("Paper.cancel refuses a signature from another key", async () => {
   assert.equal(cancelled.result.owner, true);
 });
 
+test("Paper.transfer refuses a signature from another key", async () => {
+  const bought = applyPaperBuy(
+    applyPractice(freshState(), { address: USER }, NOW).state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  await assert.rejects(
+    () => signedTransfer(bought.state, { address: USER, to: PEER, paper: "hash", shares: "1" }, NOW, otherOraclePriv()),
+    /not this paper's owner/
+  );
+  const moved = await signedTransfer(bought.state, { address: USER, to: PEER, paper: "hash", shares: "1" }, NOW);
+  assert.equal(moved.result.ok, true);
+  assert.equal(moved.result.transfer, "checkSig");
+  assert.equal(publicAccount(moved.state, PEER).paper.hash, "1");
+});
+
+test("Paper.redeem refuses a signature from another key", async () => {
+  const opened = await signedOpen(
+    applyPractice(freshState(), { address: USER }, NOW).state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  const filled = await signedFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  await assert.rejects(
+    () => signedRedeem(filled.state, { address: USER, escrow: opened.result.escrow }, NOW, otherOraclePriv()),
+    /not this paper's owner/
+  );
+  await assert.rejects(
+    () => applyPaperRedeem(filled.state, { address: USER, escrow: opened.result.escrow }, NOW),
+    /did not sign this redeem/
+  );
+  const burned = await signedRedeem(filled.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(burned.result.ok, true);
+  assert.equal(burned.result.redeemed, true);
+  assert.equal(burned.result.redeem, "checkSig");
+  assert.equal(publicAccount(burned.state, USER).paper.hash, "0");
+});
+
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
   const { svc } = desk();
   const purse = await post(svc, "/api/1984/practice", {});
@@ -483,8 +578,26 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   assert.match(badOpen.body.error, /not this floor/);
   const buy = await post(svc, "/api/1984/paper/buy", { paper: "hash", shares: "2", rail: "poc", confirmed: true });
   assert.equal(buy.status, 200);
+  const foreignXfer = await signPaperTransfer({
+    paper: "hash",
+    shares: "1",
+    live: "2",
+    address: USER,
+    to: PEER,
+    priv: otherOraclePriv(),
+  });
+  const badXfer = await post(svc, "/api/1984/paper/transfer", {
+    paper: "hash",
+    shares: "1",
+    to: PEER,
+    ownerSig: foreignXfer.ownerSig,
+    ownerPk: foreignXfer.ownerPk,
+  });
+  assert.equal(badXfer.status, 400);
+  assert.match(badXfer.body.error, /not this paper's owner/);
   const moved = await post(svc, "/api/1984/paper/transfer", { paper: "hash", shares: "1", to: PEER });
   assert.equal(moved.status, 200);
+  assert.equal(moved.body.transfer, "checkSig");
   assert.equal(moved.body.account.paper.hash, "1");
   assert.equal(moved.body.toAccount.paper.hash, "1");
   assert.equal(moved.body.book.papers.find((row) => row.id === "hash").supply, "2");
@@ -560,9 +673,25 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   assert.equal(filled.body.ticker, "DAG");
   assert.equal(filled.body.fill, "checkSig");
   assert.equal(filled.body.owner, true);
+  const foreignRedeem = await signPaperRedeem({
+    escrow: opened2.body.escrow,
+    paper: "dag",
+    shares: "1",
+    live: "2",
+    address: USER,
+    priv: otherOraclePriv(),
+  });
+  const badRedeem = await post(svc, "/api/1984/paper/redeem", {
+    escrow: opened2.body.escrow,
+    ownerSig: foreignRedeem.ownerSig,
+    ownerPk: foreignRedeem.ownerPk,
+  });
+  assert.equal(badRedeem.status, 400);
+  assert.match(badRedeem.body.error, /not this paper's owner/);
   const burned = await post(svc, "/api/1984/paper/redeem", { escrow: opened2.body.escrow });
   assert.equal(burned.status, 200);
   assert.equal(burned.body.redeemed, true);
+  assert.equal(burned.body.redeem, "checkSig");
   assert.equal(burned.body.account.paper.dag, "0");
   assert.equal(burned.body.account.poc, filled.body.account.poc);
 });
@@ -584,6 +713,8 @@ test("the paper desk answers on the till and takes practice POCencept", async ()
   assert.equal(home.body.papers.argent.open, "checkSig");
   assert.equal(home.body.papers.argent.fill, "checkSig");
   assert.equal(home.body.papers.argent.cancel, "checkSig");
+  assert.equal(home.body.papers.argent.transfer, "checkSig");
+  assert.equal(home.body.papers.argent.redeem, "checkSig");
   const listed = await svc.handle({
     method: "GET",
     pathname: "/api/1984/paper",

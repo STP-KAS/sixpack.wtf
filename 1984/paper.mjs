@@ -91,6 +91,8 @@ export function publicPaper(state) {
       open: "checkSig",
       fill: "checkSig",
       cancel: "checkSig",
+      transfer: "checkSig",
+      redeem: "checkSig",
     },
     note: PAPER_NOTE,
     papers: PAPERS.map((row) => ({

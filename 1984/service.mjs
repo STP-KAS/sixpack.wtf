@@ -81,7 +81,19 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
-import { signFloorOpen, signFloorQuote, signPaperCancel, signPaperFill, verifyFloorOpen, verifyPaperCancel, verifyPaperFill } from "./floor-oracle.mjs";
+import {
+  signFloorOpen,
+  signFloorQuote,
+  signPaperCancel,
+  signPaperFill,
+  signPaperRedeem,
+  signPaperTransfer,
+  verifyFloorOpen,
+  verifyPaperCancel,
+  verifyPaperFill,
+  verifyPaperRedeem,
+  verifyPaperTransfer,
+} from "./floor-oracle.mjs";
 import { escrowById, paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
@@ -818,10 +830,38 @@ export function create1984Service(deps) {
   }
 
   async function transferPaper(address, body) {
+    if (body && body.ownerSig && body.ownerPk) {
+      await queue(async () => {
+        await verifyPaperTransfer({
+          escrow: String(body.escrow || ""),
+          paper: String(body.paper || "").toLowerCase(),
+          shares: String(body.shares),
+          live: "2",
+          address,
+          to: body.to,
+          ownerSig: body.ownerSig,
+          ownerPk: body.ownerPk,
+        });
+      });
+    }
     return await queue(async () => {
-      const out = applyPaperTransfer(
+      let ownerSig = body && body.ownerSig;
+      let ownerPk = body && body.ownerPk;
+      if (!ownerSig || !ownerPk) {
+        const signed = await signPaperTransfer({
+          escrow: String(body.escrow || ""),
+          paper: body.paper,
+          shares: body.shares,
+          live: "2",
+          address,
+          to: body.to,
+        });
+        ownerSig = signed.ownerSig;
+        ownerPk = signed.ownerPk;
+      }
+      const out = await applyPaperTransfer(
         state,
-        { address, to: body.to, paper: body.paper, shares: body.shares },
+        { address, to: body.to, paper: body.paper, shares: body.shares, escrow: body.escrow, ownerSig, ownerPk },
         deps.now()
       );
       state = out.state;
@@ -1070,10 +1110,41 @@ export function create1984Service(deps) {
   }
 
   async function redeemPaper(address, body) {
+    if (body && body.ownerSig && body.ownerPk) {
+      await queue(async () => {
+        const row = body.escrow ? escrowById(state, body.escrow) : null;
+        if (body.escrow && !row) throw new Error("That paper is not on this floor.");
+        await verifyPaperRedeem({
+          escrow: row ? String(row.id) : String(body.escrow || ""),
+          paper: row ? row.paper : String(body.paper || "").toLowerCase(),
+          shares: row ? String(row.shares) : String(body.shares),
+          live: row ? String(row.live) : "2",
+          address,
+          ownerSig: body.ownerSig,
+          ownerPk: body.ownerPk,
+          expectedId: (row && row.ownerId) || undefined,
+        });
+      });
+    }
     return await queue(async () => {
-      const out = applyPaperRedeem(
+      let ownerSig = body && body.ownerSig;
+      let ownerPk = body && body.ownerPk;
+      if (!ownerSig || !ownerPk) {
+        const row = body.escrow ? escrowById(state, body.escrow) : null;
+        if (body.escrow && !row) throw new Error("That paper is not on this floor.");
+        const signed = await signPaperRedeem({
+          escrow: row ? String(row.id) : String(body.escrow || ""),
+          paper: row ? row.paper : body.paper,
+          shares: row ? String(row.shares) : body.shares,
+          live: row ? String(row.live) : "2",
+          address,
+        });
+        ownerSig = signed.ownerSig;
+        ownerPk = signed.ownerPk;
+      }
+      const out = await applyPaperRedeem(
         state,
-        { address, escrow: body.escrow, paper: body.paper, shares: body.shares },
+        { address, escrow: body.escrow, paper: body.paper, shares: body.shares, ownerSig, ownerPk },
         deps.now()
       );
       state = out.state;

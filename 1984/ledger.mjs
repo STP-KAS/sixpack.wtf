@@ -43,7 +43,15 @@ import {
   redeemShares,
   stepQuote,
 } from "./paper.mjs";
-import { paperOwnerIdHex, verifyFloorOpen, verifyFloorQuote, verifyPaperCancel, verifyPaperFill } from "./floor-oracle.mjs";
+import {
+  paperOwnerIdHex,
+  verifyFloorOpen,
+  verifyFloorQuote,
+  verifyPaperCancel,
+  verifyPaperFill,
+  verifyPaperRedeem,
+  verifyPaperTransfer,
+} from "./floor-oracle.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -1134,7 +1142,7 @@ export function applyPaperSell(state, input, now) {
   };
 }
 
-export function applyPaperTransfer(state, input, now) {
+export async function applyPaperTransfer(state, input, now) {
   const address = assertTestnet(input.address);
   const to = assertTestnet(input.to);
   if (address.toLowerCase() === to.toLowerCase()) throw new Error("Send the paper to another address.");
@@ -1142,12 +1150,34 @@ export function applyPaperTransfer(state, input, now) {
   if (!row) throw new Error("That paper is not on this floor.");
   const shares = BigInt(input.shares);
   if (shares <= 0n) throw new Error("Type a share count above zero.");
+  if (!input.ownerSig || !input.ownerPk) {
+    throw new Error("The paper owner did not sign this transfer.");
+  }
+  const ownerId = await paperOwnerIdHex(address);
+  const checked = await verifyPaperTransfer({
+    escrow: String(input.escrow || ""),
+    paper: row.id,
+    shares: String(shares),
+    live: "2",
+    address,
+    to,
+    ownerSig: input.ownerSig,
+    ownerPk: input.ownerPk,
+    expectedId: ownerId,
+  });
   const next = clone(state);
   ensure(next, address);
   ensure(next, to);
   debitShares(next, address, row.id, shares);
   creditShares(next, to, row.id, shares);
   moveFilledEscrows(next, address, to, row.id, shares);
+  const nextOwnerId = await paperOwnerIdHex(to);
+  for (const escrow of Object.values(next.paper.escrows || {})) {
+    if (Number(escrow.live) !== 2) continue;
+    if (String(escrow.address).toLowerCase() !== String(to).toLowerCase()) continue;
+    if (String(escrow.paper) !== row.id) continue;
+    escrow.ownerId = nextOwnerId;
+  }
   pruneOrphanShares(next);
   const fromAccount = ensure(next, address);
   const receipt = pushReceipt(next, fromAccount, {
@@ -1168,6 +1198,10 @@ export function applyPaperTransfer(state, input, now) {
       shares: String(shares),
       from: address,
       to,
+      owner: true,
+      transfer: "checkSig",
+      ownerId: checked.ownerId,
+      nextOwnerId,
       receipt,
       account: publicAccount(next, address),
       toAccount: publicAccount(next, to),
@@ -1393,8 +1427,41 @@ export async function applyPaperCancel(state, input, now) {
   };
 }
 
-export function applyPaperRedeem(state, input, now) {
+export async function applyPaperRedeem(state, input, now) {
   const address = assertTestnet(input.address);
+  if (!input.ownerSig || !input.ownerPk) {
+    throw new Error("The paper owner did not sign this redeem.");
+  }
+  let peek = null;
+  let paperId = String(input.paper || "").toLowerCase();
+  let shares = String(input.shares || "0");
+  let live = "2";
+  let escrow = String(input.escrow || "");
+  if (input.escrow) {
+    peek = escrowById(state, input.escrow);
+    if (!peek) throw new Error("That paper is not on this floor.");
+    paperId = peek.paper;
+    shares = String(peek.shares);
+    live = String(peek.live);
+    escrow = String(peek.id);
+  } else {
+    const paper = paperById(input.paper);
+    if (!paper) throw new Error("That paper is not on this floor.");
+    if (BigInt(input.shares) <= 0n) throw new Error("Type a share count above zero.");
+    paperId = paper.id;
+    shares = String(input.shares);
+  }
+  const ownerId = (peek && peek.ownerId) || (await paperOwnerIdHex(address));
+  const checked = await verifyPaperRedeem({
+    escrow,
+    paper: paperId,
+    shares,
+    live,
+    address,
+    ownerSig: input.ownerSig,
+    ownerPk: input.ownerPk,
+    expectedId: ownerId,
+  });
   const next = clone(state);
   const account = ensure(next, address);
   let row;
@@ -1403,15 +1470,12 @@ export function applyPaperRedeem(state, input, now) {
     pruneOrphanShares(next);
   } else {
     const paper = paperById(input.paper);
-    if (!paper) throw new Error("That paper is not on this floor.");
-    const shares = BigInt(input.shares);
-    if (shares <= 0n) throw new Error("Type a share count above zero.");
-    redeemShares(next, address, paper.id, shares);
+    redeemShares(next, address, paper.id, BigInt(input.shares));
     row = {
       id: "",
       paper: paper.id,
-      shares: String(shares),
-      cents: String(quoteCents(state, paper.id) * shares),
+      shares: String(input.shares),
+      cents: String(quoteCents(state, paper.id) * BigInt(input.shares)),
       rail: "paper",
     };
   }
@@ -1437,6 +1501,9 @@ export function applyPaperRedeem(state, input, now) {
       ticker: paper ? paper.ticker : row.paper,
       shares: row.shares,
       cents: row.cents,
+      owner: true,
+      redeem: "checkSig",
+      ownerId: checked.ownerId,
       receipt,
       account: publicAccount(next, address),
       book: publicPaper(next),
