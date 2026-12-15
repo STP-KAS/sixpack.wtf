@@ -30,8 +30,10 @@ import {
   creditShares,
   debitShares,
   fillOpen,
+  moveFilledEscrows,
   paperById,
   paperHolding,
+  pruneOrphanShares,
   publicPaper,
   quoteCents,
   recordFill,
@@ -1103,7 +1105,7 @@ export function applyPaperSell(state, input, now) {
   }
   const quote = quoteCents(next, row.id);
   const cents = quote * shares;
-  debitShares(next, address, row.id, shares);
+  redeemShares(next, address, row.id, shares);
   creditToken(account, input.rail, cents);
   const receipt = pushReceipt(next, account, {
     at: now,
@@ -1143,6 +1145,8 @@ export function applyPaperTransfer(state, input, now) {
   ensure(next, to);
   debitShares(next, address, row.id, shares);
   creditShares(next, to, row.id, shares);
+  moveFilledEscrows(next, address, to, row.id, shares);
+  pruneOrphanShares(next);
   const fromAccount = ensure(next, address);
   const receipt = pushReceipt(next, fromAccount, {
     at: now,
@@ -1337,6 +1341,7 @@ export function applyPaperRedeem(state, input, now) {
   let row;
   if (input.escrow) {
     row = redeemFilled(next, input.escrow, address);
+    pruneOrphanShares(next);
   } else {
     const paper = paperById(input.paper);
     if (!paper) throw new Error("That paper is not on this floor.");

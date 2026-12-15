@@ -117,6 +117,7 @@ test("the till fills a Paper share from POCencept and redeems it", () => {
   assert.equal(sold.result.ok, true);
   assert.equal(publicAccount(sold.state, USER).paper.hash, "1");
   assert.equal(publicAccount(sold.state, USER).poc, "1975");
+  assert.equal(publicPaper(sold.state).filled, 1);
   assert.throws(
     () => applyPaperSell(sold.state, { address: USER, paper: "hash", shares: "1", rail: "kas" }, NOW),
     /tKAS stays a buy rail/
@@ -149,6 +150,17 @@ test("Paper.transfer moves shares and leaves supply put", () => {
   assert.equal(publicAccount(moved.state, USER).paper.hash, "1");
   assert.equal(publicAccount(moved.state, PEER).paper.hash, "1");
   assert.equal(publicPaper(moved.state).papers.find((row) => row.id === "hash").supply, "2");
+  const filled = Object.values(moved.state.paper.escrows || {}).filter((row) => Number(row.live) === 2);
+  assert.equal(filled.length, 2);
+  assert.equal(filled.filter((row) => String(row.address).toLowerCase() === USER.toLowerCase()).length, 1);
+  assert.equal(filled.filter((row) => String(row.address).toLowerCase() === PEER.toLowerCase()).length, 1);
+  const sold = applyPaperSell(moved.state, { address: PEER, paper: "hash", shares: "1", rail: "poc" }, NOW);
+  assert.equal(publicAccount(sold.state, PEER).paper.hash, "0");
+  assert.equal(publicPaper(sold.state).papers.find((row) => row.id === "hash").supply, "1");
+  assert.equal(publicPaper(sold.state).filled, 1);
+  const left = Object.values(sold.state.paper.escrows || {}).filter((row) => Number(row.live) === 2);
+  assert.equal(left.length, 1);
+  assert.equal(String(left[0].address).toLowerCase(), USER.toLowerCase());
   assert.throws(
     () => applyPaperTransfer(moved.state, { address: USER, to: USER, paper: "hash", shares: "1" }, NOW),
     /another address/

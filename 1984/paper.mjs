@@ -103,6 +103,7 @@ export function publicPaper(state) {
         live: ESCROW,
         address: row.address,
       })),
+    filled: Object.values(book.escrows || {}).filter((row) => Number(row.live) === SHARE).length,
   };
 }
 
@@ -239,8 +240,69 @@ export function redeemShares(state, address, paperId, shares) {
       delete book.escrows[id];
       left -= have;
     } else {
+      const unit = have > 0n ? bi(row.cents) / have : 0n;
       row.shares = String(have - left);
+      row.cents = String(unit * (have - left));
       left = 0n;
+    }
+  }
+  pruneOrphanShares(state);
+  return n;
+}
+
+export function filledShareCount(state) {
+  return Object.values(bookOf(state).escrows || {}).filter((row) => Number(row.live) === SHARE).length;
+}
+
+export function moveFilledEscrows(state, from, to, paperId, shares) {
+  const n = bi(shares);
+  if (n <= 0n) throw new Error("Type a share count above zero.");
+  const fromKey = String(from || "").toLowerCase();
+  const toKey = String(to || "");
+  const book = bookOf(state);
+  let left = n;
+  for (const id of Object.keys(book.escrows || {})) {
+    if (left <= 0n) break;
+    const row = book.escrows[id];
+    if (Number(row.live) !== SHARE) continue;
+    if (String(row.address).toLowerCase() !== fromKey) continue;
+    if (String(row.paper) !== String(paperId)) continue;
+    const have = bi(row.shares);
+    const unit = have > 0n ? bi(row.cents) / have : 0n;
+    if (have <= left) {
+      row.address = toKey;
+      left -= have;
+    } else {
+      row.shares = String(have - left);
+      row.cents = String(unit * (have - left));
+      book.seq = String(bi(book.seq) + 1n);
+      const nid = book.seq;
+      book.escrows[nid] = {
+        id: nid,
+        address: toKey,
+        paper: row.paper,
+        shares: String(left),
+        cents: String(unit * left),
+        rail: row.rail,
+        live: SHARE,
+        serial: nid,
+      };
+      left = 0n;
+    }
+  }
+  return n - left;
+}
+
+export function pruneOrphanShares(state) {
+  const book = bookOf(state);
+  let n = 0;
+  for (const id of Object.keys(book.escrows || {})) {
+    const row = book.escrows[id];
+    if (Number(row.live) !== SHARE) continue;
+    const bag = held(state, row.address);
+    if (bi(bag[row.paper]) <= 0n) {
+      delete book.escrows[id];
+      n += 1;
     }
   }
   return n;

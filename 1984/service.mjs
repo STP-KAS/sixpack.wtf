@@ -81,7 +81,7 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
-import { paperById, quoteCents } from "./paper.mjs";
+import { paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
 const DISCLAIMER =
@@ -95,7 +95,8 @@ export function create1984Service(deps) {
   let state = deps.load() || freshState();
   const born = ensureOlaf(state, typeof deps.now === "function" ? deps.now() : 0);
   state = born.state;
-  if (born.retired && typeof deps.save === "function") deps.save(state);
+  const pruned = pruneOrphanShares(state);
+  if ((born.retired || pruned) && typeof deps.save === "function") deps.save(state);
   let lock = Promise.resolve();
   let oracle = { price: 0, at: 0 };
   const hits = new Map();
