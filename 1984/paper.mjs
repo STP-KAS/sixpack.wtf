@@ -1,0 +1,154 @@
+/** Paper Hall. Testnet-10 classroom paper. Not a security. */
+
+export const ARGENT_PIN = "a7675a3203608b3c0220f287f82ce49503399fa9";
+export const ARGENT_APP = "PaperHall";
+export const OTS_CHAIN = "d04d0fd9e954c4d781154c7406402d7db5a502c3";
+export const CAP_NUM = 5n;
+export const CAP_DEN = 4n;
+
+export const PAPERS = Object.freeze([
+  { id: "hash", ticker: "HASH", name: "Hashrate paper", cents: 25 },
+  { id: "dag", ticker: "DAG", name: "BlockDAG paper", cents: 40 },
+  { id: "bps", ticker: "BPS", name: "Ten-a-second paper", cents: 10 },
+  { id: "toc", ticker: "TOC", name: "Toccata paper", cents: 80 },
+  { id: "pow", ticker: "POW", name: "Proof-of-work paper", cents: 15 },
+]);
+
+export const PAPER_NOTE =
+  "Testnet paper. Not a security. Not a company share. Not Kaspa core. Argent Floor quotes and opens an escrow Paper; fill turns that escrow into a live share.";
+
+const ESCROW = 1;
+const SHARE = 2;
+
+function clone(state) {
+  return structuredClone(state);
+}
+
+function bi(value) {
+  return BigInt(value || 0);
+}
+
+export function paperById(id) {
+  const key = String(id || "").toLowerCase();
+  return PAPERS.find((row) => row.id === key) || null;
+}
+
+function bookOf(state) {
+  if (!state.paper || typeof state.paper !== "object") {
+    state.paper = { quotes: {}, holdings: {}, escrows: {}, seq: "0", supply: {} };
+    for (const row of PAPERS) {
+      state.paper.quotes[row.id] = { cents: String(row.cents), seq: "0" };
+      state.paper.supply[row.id] = "0";
+    }
+  }
+  return state.paper;
+}
+
+export function ensurePaper(state) {
+  bookOf(state);
+  return state;
+}
+
+function held(state, address) {
+  const key = String(address || "").toLowerCase();
+  const book = bookOf(state);
+  if (!book.holdings[key]) {
+    const bag = { address };
+    for (const row of PAPERS) bag[row.id] = "0";
+    book.holdings[key] = bag;
+  }
+  return book.holdings[key];
+}
+
+export function quoteCents(state, id) {
+  const row = paperById(id);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const book = bookOf(state);
+  const quote = book.quotes[row.id];
+  return bi(quote && quote.cents != null ? quote.cents : row.cents);
+}
+
+export function paperHolding(state, address) {
+  const key = String(address || "").toLowerCase();
+  const bag = state && state.paper && state.paper.holdings && state.paper.holdings[key];
+  const paper = {};
+  for (const row of PAPERS) paper[row.id] = String((bag && bag[row.id]) || "0");
+  return { paper };
+}
+
+export function publicPaper(state) {
+  const book = bookOf(state || {});
+  return {
+    ok: true,
+    network: "testnet-10",
+    argent: { pin: ARGENT_PIN, app: ARGENT_APP, ots: OTS_CHAIN, source: "1984/covenant/paper/paper.ag" },
+    note: PAPER_NOTE,
+    papers: PAPERS.map((row) => ({
+      id: row.id,
+      ticker: row.ticker,
+      name: row.name,
+      cents: String(quoteCents(state || {}, row.id)),
+      seq: String((book.quotes[row.id] && book.quotes[row.id].seq) || "0"),
+      supply: String(book.supply[row.id] || "0"),
+    })),
+  };
+}
+
+export function stepQuote(state, input) {
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const nextCents = bi(input.cents);
+  if (nextCents <= 0n) throw new Error("The quote has to be above zero.");
+  const next = clone(state);
+  const book = bookOf(next);
+  const now = quoteCents(next, row.id);
+  if (now <= 0n) throw new Error("The floor has no quote.");
+  if (nextCents * CAP_DEN > now * CAP_NUM) throw new Error("That quote steps more than 25 percent.");
+  if (now * CAP_DEN > nextCents * CAP_NUM) throw new Error("That quote steps more than 25 percent.");
+  const seq = bi(book.quotes[row.id].seq) + 1n;
+  book.quotes[row.id] = { cents: String(nextCents), seq: String(seq) };
+  return { state: next, result: { ok: true, paper: row.id, cents: String(nextCents), seq: String(seq) } };
+}
+
+export function creditShares(state, address, paperId, shares) {
+  const row = paperById(paperId);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const n = bi(shares);
+  if (n <= 0n) throw new Error("Type a share count above zero.");
+  const bag = held(state, address);
+  bag[row.id] = String(bi(bag[row.id]) + n);
+  const book = bookOf(state);
+  book.supply[row.id] = String(bi(book.supply[row.id]) + n);
+  return n;
+}
+
+export function debitShares(state, address, paperId, shares) {
+  const row = paperById(paperId);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const n = bi(shares);
+  if (n <= 0n) throw new Error("Type a share count above zero.");
+  const bag = held(state, address);
+  const have = bi(bag[row.id]);
+  if (have < n) throw new Error("Not enough " + row.ticker + " paper.");
+  bag[row.id] = String(have - n);
+  const book = bookOf(state);
+  book.supply[row.id] = String(bi(book.supply[row.id]) - n);
+  return n;
+}
+
+export function recordFill(state, input) {
+  const book = bookOf(state);
+  book.seq = String(bi(book.seq) + 1n);
+  const id = book.seq;
+  book.escrows[id] = {
+    id,
+    address: input.address,
+    paper: input.paper,
+    shares: String(input.shares),
+    cents: String(input.cents),
+    rail: input.rail,
+    live: SHARE,
+    serial: id,
+  };
+  return id;
+}

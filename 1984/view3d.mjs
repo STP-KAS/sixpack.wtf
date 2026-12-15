@@ -1,7 +1,7 @@
 /** LUMBRIDGE in 3D. Original meshes. The camera turns around the player through a full circle. */
 
 import * as THREE from "./vendor/three.module.js";
-import { HUNTS, PARKING_BAYS, ROADSTER_PARK, SHOPS, driveTile, findPath, standTile, tripBySku, world } from "./world.mjs?v=7";
+import { HUNTS, PARKING_BAYS, ROADSTER_PARK, SHOPS, driveTile, findPath, standTile, tripBySku, world } from "./world.mjs?v=8";
 
 const TILE = 1.15;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1396,6 +1396,7 @@ export const ENTRY_HINT = {
   bank: "",
   cafe: "Take a seat, or order at the counter.",
   mint: "",
+  paper: "",
   groceries: "Click the counter.",
   roadster: "Click Pike or the sign.",
   cinema: "Take a seat. The screen starts the reel.",
@@ -1406,6 +1407,7 @@ export const ENTRY_HINT = {
 export function invite(venue, seated) {
   if (venue === "bank") return ["clerk"];
   if (venue === "mint") return ["counter", "keeper"];
+  if (venue === "paper") return ["counter", "keeper"];
   if (venue === "cafe") return seated ? ["menu", "qr"] : ["seat", "counter", "keeper"];
   if (venue === "groceries") return ["counter", "keeper"];
   if (venue === "roadster") return ["keeper", "sign"];
@@ -1427,6 +1429,9 @@ export function roomUse(venue, seated, hit) {
   }
   if (venue === "mint") {
     return { open: "mint", sit: false, say: "", clerk: "" };
+  }
+  if (venue === "paper") {
+    return { open: "paper", sit: false, say: "", clerk: "" };
   }
   if (venue === "cafe") {
     if (hit === "seat") {
@@ -4244,6 +4249,7 @@ function buildBankRoom(maps) {
 
 const STALLS = [
   { id: "cafe", color: "#e7b3c2", title: "Cafe", tint: "#8d3b2f", wash: "#3a2420" },
+  { id: "paper", color: "#9ee0c4", title: "Paper", tint: "#1a4a3c", wash: "#142820" },
   { id: "mint", color: "#e6c15a", title: "Mint", tint: "#8a5a2a", wash: "#3a2c1c" },
   { id: "groceries", color: "#b7e38d", title: "Market", tint: "#3d6b45", wash: "#243028" },
   { id: "roadster", color: "#f0a36a", title: "Roadster", tint: "#6e2430", wash: "#321820" },
@@ -4281,6 +4287,15 @@ function stallGoods(id) {
       coin.position.set(x, y, 0);
       group.add(coin);
     }
+  } else if (id === "paper") {
+    for (let i = 0; i < 5; i++) {
+      const sheet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.01, 0.2),
+        stone(i % 2 ? "#f4efe6" : "#d7e6c8", 0.55),
+      );
+      sheet.position.set(-0.1 + i * 0.06, 0.02 + i * 0.012, 0);
+      group.add(sheet);
+    }
   } else if (id === "groceries") {
     const crate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), stone("#8a5a32", 0.75));
     crate.position.set(-0.22, 0.1, 0);
@@ -4312,7 +4327,9 @@ function stallGoods(id) {
 function menuBoard(shopId, title, tint, foot, hit) {
   const lines = shopId === "mint"
     ? ["Open a new token", "Mint more of an open token", "Send to another address", "0 means no cap"]
-    : menuLines(shopId);
+    : shopId === "paper"
+      ? ["HASH DAG BPS TOC POW", "Not a security", "Argent Floor quotes", "Escrow fills to a share"]
+      : menuLines(shopId);
   const map = paintTex(512, (g, s) => {
     g.fillStyle = "#241910";
     g.fillRect(0, 0, s, s);
@@ -4329,7 +4346,7 @@ function menuBoard(shopId, title, tint, foot, hit) {
     const start = many ? 132 : 156;
     lines.forEach((line, i) => {
       const y = start + i * step;
-      if (shopId === "mint") {
+      if (shopId === "mint" || shopId === "paper") {
         g.textAlign = "center";
         g.fillText(line, s / 2, y);
         return;
@@ -4548,10 +4565,11 @@ function buildStallRoom(maps) {
   const feet = {
     cafe: ["Sit, then this menu", "menu"],
     mint: ["Mint", "counter"],
+    paper: ["Click the counter", "counter"],
     groceries: ["Click the counter", "counter"],
     roadster: ["Click the sign", "sign"],
   };
-  const names = { cafe: "Nia", mint: "Orin", groceries: "Mara", roadster: "Pike" };
+  const names = { cafe: "Nia", paper: "Quill", mint: "Orin", groceries: "Mara", roadster: "Pike" };
   for (const stall of STALLS) {
     const keeper = figure(stall.color);
     keeper.position.set(-1.15, 0, -3.45);
@@ -4600,6 +4618,15 @@ function buildStallRoom(maps) {
       const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), stone("#e6c15a", 0.32));
       coin.position.set(0, 0.74, 0.2);
       set.add(press, coin);
+    } else if (stall.id === "paper") {
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.9), stone("#8a5a32", 0.7, maps.wood));
+      desk.position.set(0, 0.36, 0.15);
+      const blotter = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.02, 0.6),
+        new THREE.MeshStandardMaterial({ color: "#1a4a3c", roughness: 0.7 }),
+      );
+      blotter.position.set(0, 0.74, 0.15);
+      set.add(desk, blotter);
     } else if (stall.id === "groceries") {
       const left = groceryShelf(maps);
       left.position.set(-5.15, 0, 0.2);
@@ -5892,6 +5919,8 @@ export function assembleInteriors() {
     cafeMenu: hits(stall.picks.cafe, "menu"),
     mintKeeper: hits(stall.picks.mint, "keeper"),
     mintCounter: hits(stall.picks.mint, "counter"),
+    paperKeeper: hits(stall.picks.paper, "keeper"),
+    paperCounter: hits(stall.picks.paper, "counter"),
     marketCounter: hits(stall.picks.groceries, "counter"),
     showroomSign: hits(stall.picks.roadster, "sign"),
     showroomKeeper: hits(stall.picks.roadster, "keeper"),

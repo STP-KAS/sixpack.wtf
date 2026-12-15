@@ -52,7 +52,7 @@ test("the landing gate takes a funded test address", () => {
   assert.doesNotMatch(html, /id="gate-kastle"/);
   assert.match(html, /The same browser gets the same funded wallet/);
   assert.match(html, /cannot tell it is the same browser/);
-  assert.match(html, /1984\/client\.mjs\?v=200/);
+  assert.match(html, /1984\/client\.mjs\?v=201/);
   assert.match(client, /Use a funded test address/);
   assert.match(client, /With tKAS you can go to the bank/);
   assert.doesNotMatch(sliceFn(client, "paintChrome"), /id="use-kasware"/);
@@ -202,7 +202,7 @@ test("exit to the square is on the shop card", () => {
   assert.match(client, /Exit to the square is on the shop, the bank, Hunt Hall, and the cinema/);
   const wire = sliceFn(client, "wirePlaceExit");
   assert.match(wire, /openMode\("world"\)/);
-  for (const name of ["paintShop", "paintBank", "paintOlaf", "paintHunt", "paintRules", "paintBench", "paintGuide", "paintMint", "paintLayer", "paintKachat", "paintVault"]) {
+  for (const name of ["paintShop", "paintBank", "paintOlaf", "paintHunt", "paintRules", "paintBench", "paintGuide", "paintMint", "paintPaper", "paintLayer", "paintKachat", "paintVault"]) {
     assert.match(sliceFn(client, name), /placeActs\(/);
     assert.match(sliceFn(client, name), /wirePlaceExit\(\)/);
   }
@@ -216,6 +216,7 @@ test("exit to the square is on the shop card", () => {
   assert.match(bank, /aria-label="Flip">↓<\/button>/);
   assert.match(bank, /id="dex-redeem"/);
   assert.match(sliceFn(client, "enterVenue"), /shop === "mint" \|\| shop === "bank"/);
+  assert.match(sliceFn(client, "enterVenue"), /shop === "paper"/);
   assert.match(sliceFn(client, "enterVenue"), /openMode\(shop\)/);
   const busy = sliceFn(client, "setSwapBusy");
   assert.match(busy, /button\.id === "place-exit"/);
@@ -242,7 +243,7 @@ test("the balances stay in a clear bar under the site tabs", () => {
   assert.match(bar, /id="bar-bank" class="bar-bank">Bank<\/button>/);
   assert.doesNotMatch(html.slice(stageAt, stageAt + 400), /id="bar"/);
   assert.match(html, /1984\.css\?v=91/);
-  assert.match(html, /1984\/client\.mjs\?v=200/);
+  assert.match(html, /1984\/client\.mjs\?v=201/);
   const chrome = sliceFn(client, "paintChrome");
   assert.match(chrome, /id="bar-bank" class="bar-bank/);
   assert.match(chrome, />Bank<\/button>/);
@@ -310,7 +311,13 @@ test("the balances stay in a clear bar under the site tabs", () => {
   assert.match(mintCard, /Not a KAS price/);
   assert.match(mintCard, /Not Zealous Swap/);
   assert.match(mintCard, /Not Kaspa.com/);
-  assert.match(sliceFn(client, "openMode"), /panel\.classList\.toggle\("mint-board", mode === "mint" \|\| mode === "groceries"\)/);
+  assert.match(sliceFn(client, "openMode"), /panel\.classList\.toggle\("mint-board", mode === "mint" \|\| mode === "groceries" \|\| mode === "paper"\)/);
+  const paperCard = sliceFn(client, "paintPaper");
+  assert.match(paperCard, /Testnet paper\. Not a security/);
+  assert.match(paperCard, /data-paper-buy/);
+  assert.match(paperCard, /data-paper-sell/);
+  assert.match(paperCard, /Argent/);
+  assert.match(client, /\["paper", "Paper"\]/);
   const market = sliceFn(client, "paintMarket");
   assert.match(market, /class="dex"/);
   assert.match(market, /id="market-find"/);

@@ -1,0 +1,66 @@
+pragma silverscript ^0.1.0;
+
+contract Floor(byte[32] gen__init_paper_template, byte[32] init_oracle, int init_paper_id, int init_cents, int init_next_serial) {
+    struct FloorState {
+        byte[32] oracle;
+        int paper_id;
+        int cents;
+        int next_serial;
+    }
+
+    struct PaperState {
+        byte[32] owner;
+        int paper_id;
+        int shares;
+        int cents;
+        int serial;
+        int live;
+    }
+
+    byte[32] gen__paper_template = gen__init_paper_template;
+
+    byte[32] oracle = init_oracle;
+
+    int paper_id = init_paper_id;
+
+    int cents = init_cents;
+
+    int next_serial = init_next_serial;
+
+    int constant ESCROW = 1;
+
+    int constant SHARE = 2;
+
+    entry quote(sig oracle_sig, pubkey oracle_pk, int next_cents) {
+        require(OpAuthOutputCount(this.activeInputIndex) == 1);
+        int gen__next_output_idx = OpAuthOutputIdx(this.activeInputIndex, 0);
+        require(blake2b(byte[](oracle_pk)) == oracle);
+        require(checkSig(oracle_sig, oracle_pk));
+        require(next_cents > 0);
+        require(cents > 0);
+        require(next_cents * 4 <= cents * 5);
+        require(cents * 4 <= next_cents * 5);
+        FloorState updated = FloorState {oracle: oracle, paper_id: paper_id, cents: next_cents, next_serial: next_serial};
+        require(tx.outputs[gen__next_output_idx].value == tx.inputs[this.activeInputIndex].value);
+        State gen__0_route_physical_next = State {gen__paper_template: gen__paper_template, oracle: updated.oracle, paper_id: updated.paper_id, cents: updated.cents, next_serial: updated.next_serial};
+        validateOutputState(gen__next_output_idx, gen__0_route_physical_next);
+    }
+
+    entry open(sig oracle_sig, pubkey oracle_pk, pubkey buyer_pk, int shares, byte[] gen__paper_prefix, byte[] gen__paper_suffix) {
+        require(OpAuthOutputCount(this.activeInputIndex) == 2);
+        int gen__floor_output_idx = OpAuthOutputIdx(this.activeInputIndex, 0);
+        int gen__paper_output_idx = OpAuthOutputIdx(this.activeInputIndex, 1);
+        require(blake2b(byte[](oracle_pk)) == oracle);
+        require(checkSig(oracle_sig, oracle_pk));
+        require(shares > 0);
+        require(cents > 0);
+        byte[32] owner = blake2b(byte[](buyer_pk));
+        FloorState next_floor = FloorState {oracle: oracle, paper_id: paper_id, cents: cents, next_serial: next_serial + 1};
+        PaperState escrow = PaperState {owner: owner, paper_id: paper_id, shares: shares, cents: cents, serial: next_serial, live: ESCROW};
+        require(tx.outputs[gen__floor_output_idx].value == tx.inputs[this.activeInputIndex].value);
+        require(tx.outputs[gen__paper_output_idx].value > 0);
+        State gen__0_route_physical_floor = State {gen__paper_template: gen__paper_template, oracle: next_floor.oracle, paper_id: next_floor.paper_id, cents: next_floor.cents, next_serial: next_floor.next_serial};
+        validateOutputState(gen__floor_output_idx, gen__0_route_physical_floor);
+        validateOutputStateWithTemplate(gen__paper_output_idx, escrow, gen__paper_prefix, gen__paper_suffix, gen__paper_template);
+    }
+}

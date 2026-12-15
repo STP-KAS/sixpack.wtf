@@ -1,0 +1,133 @@
+// Paper Hall. Testnet-10 classroom paper on the 1984 square.
+// Not a security. Not a company share. Not Kaspa core.
+//
+// Compiled against argent-lang/argent a7675a3203608b3c0220f287f82ce49503399fa9
+// the same pin as michaelsutton/kaspa-ots-chain d04d0fd9.
+//
+// Floor is the oracle plus the issuer. Paper is the escrow, then the live share.
+// open + fill is one atomic become on the till. The script keeps them as two
+// entries so a broadcast path can hold the escrow until the quote is live.
+
+const int ESCROW = 1;
+const int SHARE = 2;
+
+state FloorState {
+    byte[32] oracle;
+    int paper_id;
+    int cents;
+    int next_serial;
+}
+
+state PaperState {
+    byte[32] owner;
+    int paper_id;
+    int shares;
+    int cents;
+    int serial;
+    int live;
+}
+
+actor Floor owns FloorState {
+    entry quote(sig oracle_sig, pubkey oracle_pk, int next_cents) emits next: Floor {
+        require(blake2b(byte[](oracle_pk)) == oracle);
+        require(checkSig(oracle_sig, oracle_pk));
+        require(next_cents > 0);
+        require(cents > 0);
+        require(next_cents * 4 <= cents * 5);
+        require(cents * 4 <= next_cents * 5);
+        FloorState updated = {
+            oracle: oracle,
+            paper_id: paper_id,
+            cents: next_cents,
+            next_serial: next_serial,
+        };
+        require(next.value == self.value);
+        become next <- Floor(updated);
+    }
+
+    entry open(sig oracle_sig, pubkey oracle_pk, pubkey buyer_pk, int shares)
+    emits {
+        floor: Floor,
+        paper: Paper,
+    } {
+        require(blake2b(byte[](oracle_pk)) == oracle);
+        require(checkSig(oracle_sig, oracle_pk));
+        require(shares > 0);
+        require(cents > 0);
+        byte[32] owner = blake2b(byte[](buyer_pk));
+        FloorState next_floor = {
+            oracle: oracle,
+            paper_id: paper_id,
+            cents: cents,
+            next_serial: next_serial + 1,
+        };
+        PaperState escrow = {
+            owner: owner,
+            paper_id: paper_id,
+            shares: shares,
+            cents: cents,
+            serial: next_serial,
+            live: ESCROW,
+        };
+        require(floor.value == self.value);
+        require(paper.value > 0);
+        become {
+            floor <- Floor(next_floor),
+            paper <- Paper(escrow),
+        };
+    }
+}
+
+actor Paper owns PaperState {
+    entry fill(sig owner_sig, pubkey owner_pk) emits next: Paper {
+        require(blake2b(byte[](owner_pk)) == owner);
+        require(checkSig(owner_sig, owner_pk));
+        require(live == ESCROW);
+        require(shares > 0);
+        require(next.value == self.value);
+        PaperState filled = {
+            owner: owner,
+            paper_id: paper_id,
+            shares: shares,
+            cents: cents,
+            serial: serial,
+            live: SHARE,
+        };
+        become next <- Paper(filled);
+    }
+
+    entry cancel(sig owner_sig, pubkey owner_pk) emits none {
+        require(blake2b(byte[](owner_pk)) == owner);
+        require(checkSig(owner_sig, owner_pk));
+        require(live == ESCROW);
+    }
+
+    entry transfer(sig owner_sig, pubkey owner_pk, pubkey next_pk) emits next: Paper {
+        require(blake2b(byte[](owner_pk)) == owner);
+        require(checkSig(owner_sig, owner_pk));
+        require(live == SHARE);
+        require(next.value == self.value);
+        byte[32] next_owner = blake2b(byte[](next_pk));
+        PaperState moved = {
+            owner: next_owner,
+            paper_id: paper_id,
+            shares: shares,
+            cents: cents,
+            serial: serial,
+            live: SHARE,
+        };
+        become next <- Paper(moved);
+    }
+
+    entry redeem(sig owner_sig, pubkey owner_pk) emits none {
+        require(blake2b(byte[](owner_pk)) == owner);
+        require(checkSig(owner_sig, owner_pk));
+        require(live == SHARE);
+        require(shares > 0);
+    }
+}
+
+app PaperHall {
+    actor Floor;
+    actor Paper;
+}

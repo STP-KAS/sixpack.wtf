@@ -27,6 +27,8 @@ import {
   claimOlaf,
   holdOlafPayment,
   applySpend,
+  applyPaperBuy,
+  applyPaperSell,
   applyStreamBuy,
   applyToken,
   ensureOlaf,
@@ -40,6 +42,7 @@ import {
   streamOwns,
   publicMints,
   publicOffers,
+  publicPaper,
 } from "./ledger.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
@@ -72,6 +75,7 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
+import { paperById, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
 const DISCLAIMER =
@@ -405,7 +409,8 @@ export function create1984Service(deps) {
         };
       }
       const need = sompiForCents(item.cents, usd);
-      const paid = await guests.pay({ token: body.token, address, sompi: need });
+      const water = shop.id === "cafe" && item.sku === "water";
+      const paid = await guests.pay({ token: body.token, address, sompi: need, water });
       const seen = await waitPayment(address, paid.txid, need);
       return queue(async () => {
         const out = applySpend(
@@ -522,6 +527,12 @@ export function create1984Service(deps) {
     }
     if (pathname === "/api/1984/guest/stream/buy") {
       return await buyStream(address, body, true);
+    }
+    if (pathname === "/api/1984/guest/paper/buy") {
+      return await buyPaper(address, body, true);
+    }
+    if (pathname === "/api/1984/guest/paper/sell") {
+      return await sellPaper(address, body);
     }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
@@ -675,6 +686,111 @@ export function create1984Service(deps) {
     });
   }
 
+  async function buyPaper(address, body, guest) {
+    const row = paperById(body && body.paper);
+    if (!row) throw new Error("That paper is not on this floor.");
+    const shares = BigInt(body && body.shares);
+    if (shares <= 0n) throw new Error("Type a share count above zero.");
+    const rail = body && body.rail;
+    const now = deps.now();
+    const quote = await queue(async () => quoteCents(state, row.id));
+    const cents = quote * shares;
+    const usd = rail === "kas" ? await price() : 0;
+    let pay = null;
+    if (rail === "kas") {
+      const gate = await queue(async () => {
+        const account = state.accounts[address.toLowerCase()] || { rules: {}, spentDay: "", spentCents: "0" };
+        return checkRules(account, { shop: "paper", rail: "kas", cents, confirmed: !!(body && body.confirmed) }, dayKey(now));
+      });
+      if (gate.needsConfirm) {
+        return {
+          status: 409,
+          body: { ok: false, needsConfirm: true, cents: String(cents), error: "This is over your confirm line. Confirm it to pay." },
+        };
+      }
+      const need = sompiForCents(cents, usd);
+      if (guest) {
+        const paid = await guestApi().pay({ token: body.token, address, sompi: need });
+        pay = await waitPayment(address, paid.txid, need);
+      } else {
+        const pasted = String((body && body.txid) || "").trim();
+        if (!pasted) {
+          return { status: 200, body: { ok: false, ready: true, cents: String(cents), sompi: need.toString(), quote: String(quote) } };
+        }
+        pay = await waitPayment(address, pasted, need);
+      }
+    }
+    let prepaid = null;
+    if (rail === "poc" || rail === "kusdt") {
+      const gate = await queue(async () => {
+        const account = state.accounts[address.toLowerCase()] || { rules: {}, spentDay: "", spentCents: "0" };
+        return checkRules(account, { shop: "paper", rail, cents, confirmed: !!(body && body.confirmed) }, dayKey(now));
+      });
+      if (gate.needsConfirm) {
+        return {
+          status: 409,
+          body: { ok: false, needsConfirm: true, cents: String(cents), error: "This is over your confirm line. Confirm it to pay." },
+        };
+      }
+      prepaid = await chainRail(address.toLowerCase() + ":" + rail, () =>
+        settleSpend({
+          pegLock: deps.pegLock,
+          guests: deps.guests,
+          address,
+          token: body.token,
+          rail,
+          cents,
+          now,
+          water: false,
+          getState: () => state,
+          setState: (next) =>
+            queue(async () => {
+              state = typeof next === "function" ? next(state) : next;
+              deps.save(state);
+            }),
+        })
+      );
+    }
+    return await queue(async () => {
+      const out = applyPaperBuy(
+        state,
+        {
+          address,
+          paper: row.id,
+          shares: String(shares),
+          rail,
+          confirmed: !!(body && body.confirmed),
+          payment: pay,
+          usdPerKas: usd,
+          prepaidCents: prepaid && prepaid.prepaidCents,
+          chainSompi: prepaid && prepaid.chainSompi,
+          chainTxid: prepaid && prepaid.chainTxid,
+        },
+        now
+      );
+      if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
+      state = out.state;
+      deps.save(state);
+      return {
+        status: 200,
+        body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+      };
+    });
+  }
+
+  async function sellPaper(address, body) {
+    return await queue(async () => {
+      const out = applyPaperSell(
+        state,
+        { address, paper: body.paper, shares: body.shares, rail: body.rail },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
   async function home() {
     let usd = null;
     let oracleError = "";
@@ -691,6 +807,7 @@ export function create1984Service(deps) {
         reserve: RESERVE,
         shops: SHOPS,
         hunts: HUNTS.map((row) => ({ id: row.id, name: row.name, cents: row.cents, need: row.need, rails: row.rails })),
+        papers: publicPaper(state),
         oracle: usd,
         oracleError,
         bench: BENCH,
@@ -955,6 +1072,14 @@ export function create1984Service(deps) {
           }
           return { status: 200, body: found };
         }
+        if (method === "GET" && pathname === "/api/1984/water-fee") {
+          const { waterFeeSnapshot } = await import("./peg-chain.mjs");
+          try {
+            return { status: 200, body: await waterFeeSnapshot() };
+          } catch (err) {
+            return { status: 200, body: { ok: false, rule: "water", nodes: 0, dead: true, error: "The fee nodes did not answer." } };
+          }
+        }
         if (method === "GET" && pathname === "/api/1984/fee") {
           const floor = pageFeeRate(null);
           let rate = floor;
@@ -994,6 +1119,9 @@ export function create1984Service(deps) {
         }
         if (method === "GET" && pathname === "/api/1984/statement") {
           return await statementOf(query);
+        }
+        if (method === "GET" && pathname === "/api/1984/paper") {
+          return { status: 200, body: publicPaper(state) };
         }
         if (method === "GET" && pathname === "/api/1984/olaf") {
           return {
@@ -1210,6 +1338,7 @@ export function create1984Service(deps) {
                 },
               };
             }
+            const water = body.shop === "cafe" && body.sku === "water";
             prepaid = await chainRail(address.toLowerCase() + ":" + body.rail, () =>
               settleSpend({
                 pegLock: deps.pegLock,
@@ -1219,6 +1348,7 @@ export function create1984Service(deps) {
                 rail: body.rail,
                 cents: BigInt(item.cents),
                 now,
+                water,
                 getState: () => state,
                 setState: (next) =>
                   queue(async () => {
@@ -1255,6 +1385,12 @@ export function create1984Service(deps) {
               body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
             };
           });
+        }
+        if (pathname === "/api/1984/paper/buy") {
+          return await buyPaper(address, body, false);
+        }
+        if (pathname === "/api/1984/paper/sell") {
+          return await sellPaper(address, body);
         }
         if (pathname === "/api/1984/convert") {
           const usd = await price();

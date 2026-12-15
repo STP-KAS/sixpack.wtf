@@ -96,6 +96,19 @@ export const SHOPS = [
       { sku: "abyss", name: "Go into the abyss", cents: 1500 },
     ],
   },
+  {
+    id: "paper",
+    name: "Quill's Paper",
+    keeper: "Quill",
+    line: "Testnet paper. Not a security. Not a company share. Buy HASH, DAG, BPS, TOC, or POW with tKAS, POCencept, or KUSDT. Argent Floor quotes. An escrow Paper fills into a live share.",
+    items: [
+      { sku: "hash", name: "HASH", cents: 25 },
+      { sku: "dag", name: "DAG", cents: 40 },
+      { sku: "bps", name: "BPS", cents: 10 },
+      { sku: "toc", name: "TOC", cents: 80 },
+      { sku: "pow", name: "POW", cents: 15 },
+    ],
+  },
 ];
 
 export function tripBySku(sku) {
@@ -123,6 +136,7 @@ export function huntById(id) {
 
 const BUILDINGS = [
   { id: "cafe", shop: "cafe", x: 2, y: 2, w: 12, h: 8, door: { x: 8, y: 9 }, npc: { x: 8, y: 10 }, roof: "#8d3b2f", sign: "Cafe" },
+  { id: "paper", shop: "paper", x: 16, y: 2, w: 10, h: 8, door: { x: 21, y: 9 }, npc: { x: 21, y: 10 }, roof: "#1a4a3c", sign: "Paper" },
   { id: "mint", shop: "mint", x: 28, y: 2, w: 12, h: 8, door: { x: 34, y: 9 }, npc: { x: 34, y: 10 }, roof: "#8a5a2a", sign: "Mint" },
   { id: "bank", shop: "bank", x: 2, y: 14, w: 10, h: 8, door: { x: 11, y: 18 }, npc: { x: 12, y: 18 }, roof: "#2f4d6a", sign: "Bank" },
   { id: "groceries", shop: "groceries", x: 30, y: 14, w: 10, h: 8, door: { x: 30, y: 18 }, npc: { x: 29, y: 18 }, roof: "#3d6b45", sign: "Market" },
@@ -133,6 +147,7 @@ const BUILDINGS = [
 
 const KEEPERS = {
   cafe: { name: "Nia", color: "#e7b3c2" },
+  paper: { name: "Quill", color: "#9ee0c4" },
   mint: { name: "Orin", color: "#e6c15a" },
   bank: { name: "Venn", color: "#9ecbff" },
   groceries: { name: "Mara", color: "#b7e38d" },
@@ -174,7 +189,7 @@ export const ROADSTER_PARK = PARKING_BAYS[1];
 
 /** Bank and shop panels are the indoor room. Rules, the bench, and the guide are not. */
 export function shopVisit(mode) {
-  return mode === "bank" || mode === "cafe" || mode === "mint" || mode === "groceries" || mode === "roadster" || mode === "cinema" || mode === "hunt";
+  return mode === "bank" || mode === "cafe" || mode === "mint" || mode === "groceries" || mode === "roadster" || mode === "cinema" || mode === "hunt" || mode === "paper";
 }
 
 /** Which open card to redraw after a payment. An empty string means no card is open. */
@@ -183,6 +198,7 @@ export function counterFace(mode) {
   if (mode === "bank") return "bank";
   if (mode === "hunt") return "hunt";
   if (mode === "mint") return "mint";
+  if (mode === "paper") return "paper";
   return "shop";
 }
 
@@ -251,6 +267,7 @@ function build() {
   const paths = [
     [8, 10, 14, 10],
     [14, 10, 14, 11],
+    [21, 10, 21, 11],
     [34, 10, 27, 10],
     [27, 10, 27, 11],
     [12, 18, 14, 18],
@@ -313,7 +330,9 @@ function build() {
           ? "Promise a month if others do. I will not tell you how many already did."
           : b.shop === "mint"
             ? "The mint is open. Mint more, send, or open a name."
-            : shopById(b.shop).line,
+            : b.shop === "paper"
+              ? "Testnet paper. Not a security. The quote is this floor's oracle."
+              : shopById(b.shop).line,
   }));
 
   return {

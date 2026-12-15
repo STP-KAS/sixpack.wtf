@@ -28,8 +28,9 @@ import {
   scanNotes,
 } from "./olaf-pool.mjs?v=1";
 import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
-import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=83";
-import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=7";
+import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=84";
+import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=8";
+import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=1";
 const TUNNEL = "https://48ef0b26c3128f2d-81-243-19-34.serveousercontent.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 const map = world();
@@ -546,6 +547,7 @@ function paintChrome() {
     ["world", "Square"],
     ["cafe", "Cafe"],
     ["mint", "Mint"],
+    ["paper", "Paper"],
     ["layer", "Layer"],
     ["kachat", "Kachat"],
     ["vault", "Vault"],
@@ -1061,6 +1063,7 @@ function paintBooks() {
   if (face === "bank") paintBank();
   else if (face === "hunt") paintHunt();
   else if (face === "mint") paintMint();
+  else if (face === "paper") paintPaper();
   else if (face === "shop") {
     if (state.mode === "groceries") paintMarket();
     else paintShop(state.mode);
@@ -1667,7 +1670,7 @@ function veilRoom() {
 
 function enterVenue(shop) {
   if (!shopVisit(shop)) return;
-  if (shop === "mint" || shop === "bank" || shop === "groceries") {
+  if (shop === "mint" || shop === "bank" || shop === "groceries" || shop === "paper") {
     if (state.mode === shop && state.venue === shop && state.inside) return;
     const changed = state.venue !== shop || !state.inside;
     if (shop !== "cinema") stopShow(true);
@@ -2113,7 +2116,7 @@ function openMode(mode) {
   panel.classList.toggle("swap-pop", mode === "bank" || mode === "olaf");
   panel.classList.toggle("si-pop", mode === "sistream" || mode === "raw");
   panel.classList.toggle("stall-pop", ((isVisit(mode) && mode !== "bank") || sheet) && mode !== "sistream" && mode !== "raw");
-  panel.classList.toggle("mint-board", mode === "mint" || mode === "groceries");
+  panel.classList.toggle("mint-board", mode === "mint" || mode === "groceries" || mode === "paper");
   if (shade) shade.hidden = !(isVisit(mode) || sheet || mode === "olaf");
   if (mode === "world") {
     panel.hidden = true;
@@ -2125,6 +2128,7 @@ function openMode(mode) {
     paintMint();
     startMintWatch();
   }
+  else if (mode === "paper") paintPaper();
   else if (mode === "layer") {
     paintLayer();
     refreshLayer();
@@ -2528,6 +2532,7 @@ const STALL_FACE = {
   restaurant: { tint: "#8a5a2a", letter: "T" },
   groceries: { tint: "#3d6b45", letter: "M" },
   roadster: { tint: "#6e2430", letter: "R" },
+  paper: { tint: "#1a4a3c", letter: "P" },
 };
 
 function goodsMark(sku) {
@@ -5457,6 +5462,218 @@ async function sealVault() {
   takeVault(body);
 }
 
+let paperPick = "hash";
+let paperShares = "1";
+let paperTxid = "";
+
+function paperFloor() {
+  const book = state.home && state.home.papers;
+  if (book && Array.isArray(book.papers) && book.papers.length) return book;
+  return {
+    note: PAPER_NOTE,
+    argent: { pin: "a7675a3203608b3c0220f287f82ce49503399fa9", app: "PaperHall" },
+    papers: PAPERS.map((row) => ({
+      id: row.id,
+      ticker: row.ticker,
+      name: row.name,
+      cents: String(row.cents),
+      supply: "0",
+    })),
+  };
+}
+
+function paintPaper() {
+  const book = paperFloor();
+  const bag = (state.account && state.account.paper) || {};
+  const rail = payRail(state.shopRail === "olaf" ? "poc" : state.shopRail);
+  const pick = paperPick;
+  const chosen = (book.papers || []).find((row) => row.id === pick) || (book.papers || [])[0];
+  const quote = chosen ? BigInt(chosen.cents || 0) : 0n;
+  const shares = BigInt(paperShares || "1") > 0n ? BigInt(paperShares || "1") : 1n;
+  const due = quote * shares;
+  const sompi = quoteSompi(due);
+  const kas = sompi == null ? "quote down" : formatTkas(sompi) + " tKAS";
+  const rows = (book.papers || [])
+    .map((row) => {
+      const held = String(bag[row.id] || "0");
+      const on = row.id === pick ? " on" : "";
+      return (
+        '<button type="button" class="mint-tile' + on + '" data-paper="' + esc(row.id) + '">' +
+        "<strong>" + esc(row.ticker) + "</strong>" +
+        "<span>" + esc(formatCents(row.cents)) + " · held " + esc(held) + " · supply " + esc(String(row.supply || "0")) + "</span>" +
+        "</button>"
+      );
+    })
+    .join("");
+  const buyKas = rail === "kas"
+    ? '<details class="paid-already"' + (paperTxid || (state.id && state.id.kind !== "guest") ? " open" : "") + '><summary>Already sent tKAS? Paste the txid</summary><textarea id="paper-txid" rows="2">' + esc(paperTxid) + "</textarea></details>"
+    : "";
+  const sellRails = ["poc", "kusdt"]
+    .map((id) => {
+      const label = id === "poc" ? "Sell to POCencept" : "Sell to KUSDT";
+      return '<button type="button" class="buy" data-paper-sell="' + id + '">' + esc(label) + "</button>";
+    })
+    .join("");
+  panel.innerHTML =
+    '<div class="dex"><div class="mint-desk">' +
+    '<div class="swap-head"><h2>Paper</h2>' + placeActs('<button type="button" id="stall-close">Close</button>') + "</div>" +
+    "<p>" + esc(book.note || PAPER_NOTE) + "</p>" +
+    '<p class="fine">Argent ' + esc((book.argent && book.argent.app) || "PaperHall") + ". Floor quotes. An escrow Paper fills into a live share. Testnet paper. Not a security.</p>" +
+    balanceSheet() +
+    railBarHtml(rail) +
+    '<div class="mint-work"><div class="mint-trade">' +
+    '<div class="dex-box"><div class="dex-box-top"><span>Shares</span></div>' +
+    '<input id="paper-shares" class="dex-amt" inputmode="numeric" spellcheck="false" autocomplete="off" value="' + esc(String(shares)) + '">' +
+    "</div>" +
+    '<p><strong>' + esc(chosen ? chosen.ticker : "HASH") + "</strong> " + esc(formatCents(due)) + " on this ledger · " + esc(kas) + "</p>" +
+    '<button type="button" class="dex-go" data-paper-buy="' + esc(rail) + '">Buy ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
+    buyKas +
+    '<div class="stall-acts">' + sellRails + "</div>" +
+    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Sell back to POCencept or KUSDT. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
+    "</div>" +
+    '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
+    "</div></div></div>";
+  const close = document.getElementById("stall-close");
+  if (close) close.onclick = () => closeCounter();
+  wirePlaceExit();
+  const sharesBox = document.getElementById("paper-shares");
+  if (sharesBox) {
+    sharesBox.oninput = () => {
+      paperShares = sharesBox.value.trim() || "1";
+    };
+  }
+  const pasted = document.getElementById("paper-txid");
+  if (pasted) pasted.addEventListener("input", () => {
+    paperTxid = pasted.value.trim();
+  });
+}
+
+async function buyPaper(rail) {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  const book = paperFloor();
+  const chosen = (book.papers || []).find((row) => row.id === paperPick) || (book.papers || [])[0];
+  if (!chosen) {
+    say("That paper is not on this floor.", true);
+    return;
+  }
+  const shares = BigInt(paperShares || "1");
+  if (shares <= 0n) {
+    say("Type a share count above zero.", true);
+    return;
+  }
+  const pay = rail === "olaf" ? "poc" : payRail(rail);
+  if (pay !== "kas" && pay !== "poc" && pay !== "kusdt") {
+    say("Pick tKAS, POCencept, or KUSDT.", true);
+    return;
+  }
+  spendBusy = true;
+  try {
+    const due = BigInt(chosen.cents || 0) * shares;
+    const price = pay === "kas"
+      ? ((quoteSompi(due) == null) ? "quote down" : formatTkas(quoteSompi(due)) + " tKAS")
+      : formatCents(due) + " " + (RAIL_NAMES[pay] || pay);
+    const agreed = await askOk("Buy " + shares.toString() + " " + chosen.ticker + " for " + price + "? Testnet paper. Not a security.");
+    if (!agreed) return;
+    paySlip({ title: "Paper", steps: ["Asking on this page", "Filling the escrow", "Writing the share", "Done"], index: 1, place: "paper", kind: "" });
+    let txid = "";
+    if (pay === "kas" && state.id.kind !== "guest") {
+      const typed = panel.querySelector("#paper-txid");
+      txid = typed ? typed.value.trim() : paperTxid;
+      if (!txid) {
+        revealPaste("paper-txid");
+        say("Paste the Testnet 10 txid. Guest wallets pay from this browser.", true);
+        return;
+      }
+    }
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/buy" : "/api/1984/paper/buy";
+    const body = await post(path, {
+      token: guestToken(),
+      paper: chosen.id,
+      shares: String(shares),
+      rail: pay,
+      txid,
+      confirmed: true,
+    }, 90000);
+    if (body && body.ready) {
+      say("Send " + formatTkas(body.sompi) + " tKAS, then paste the txid.", true);
+      return;
+    }
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that fill.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    if (pay === "kas") paperTxid = "";
+    const paidTx = (body.txids && body.txids[0]) || (body.receipt && body.receipt.txid) || txid || "";
+    paySlip({
+      title: "Filled",
+      steps: ["Asking on this page", "Filling the escrow", "Writing the share", "Done"],
+      place: "paper",
+      tx: paidTx,
+      receipt: body.receipt && body.receipt.id,
+      kind: body.peg ? payKind("covenant") : payKind("shop"),
+    });
+    punch("nod");
+    say("Quill filled " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Testnet paper. Not a security.");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
+async function sellPaper(rail) {
+  if (spendBusy) return;
+  if (!requireId()) return;
+  const book = paperFloor();
+  const chosen = (book.papers || []).find((row) => row.id === paperPick) || (book.papers || [])[0];
+  if (!chosen) {
+    say("That paper is not on this floor.", true);
+    return;
+  }
+  const shares = BigInt(paperShares || "1");
+  if (shares <= 0n) {
+    say("Type a share count above zero.", true);
+    return;
+  }
+  const pay = rail === "kusdt" ? "kusdt" : "poc";
+  spendBusy = true;
+  try {
+    const due = BigInt(chosen.cents || 0) * shares;
+    const agreed = await askOk("Sell " + shares.toString() + " " + chosen.ticker + " back for " + formatCents(due) + " " + (RAIL_NAMES[pay] || pay) + "?");
+    if (!agreed) return;
+    const path = state.id.kind === "guest" ? "/api/1984/guest/paper/sell" : "/api/1984/paper/sell";
+    const body = await post(path, {
+      token: guestToken(),
+      paper: chosen.id,
+      shares: String(shares),
+      rail: pay,
+    }, 90000);
+    if (!body.ok) {
+      punch("shake");
+      say(body.error || "The floor refused that redeem.", true);
+      return;
+    }
+    if (body.account) state.account = body.account;
+    if (body.book) {
+      if (!state.home) state.home = {};
+      state.home.papers = body.book;
+    }
+    punch("nod");
+    say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ".");
+    paintPaper();
+    await refreshAccount();
+  } finally {
+    spendBusy = false;
+  }
+}
+
 function paintMint() {
   const open = ((state.home && state.home.mints) || []).filter((row) => !mintIsDone(row));
   const names = open.map((row) => {
@@ -6894,6 +7111,30 @@ panel.addEventListener("click", (ev) => {
     }
     if (ev.target.closest("#si-post")) {
       shareStream().catch((err) => say(err.message, true));
+      return;
+    }
+  }
+  if (state.mode === "paper") {
+    const pick = ev.target.closest("[data-paper]");
+    if (pick && !ev.target.closest("[data-paper-buy]") && !ev.target.closest("[data-paper-sell]")) {
+      paperPick = pick.getAttribute("data-paper") || "hash";
+      const sharesBox = document.getElementById("paper-shares");
+      if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      paintPaper();
+      return;
+    }
+    const buy = ev.target.closest("[data-paper-buy]");
+    if (buy) {
+      const sharesBox = document.getElementById("paper-shares");
+      if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      buyPaper(buy.getAttribute("data-paper-buy") || "poc").catch((err) => say((err && err.message) || "The floor refused that fill.", true));
+      return;
+    }
+    const sell = ev.target.closest("[data-paper-sell]");
+    if (sell) {
+      const sharesBox = document.getElementById("paper-shares");
+      if (sharesBox) paperShares = sharesBox.value.trim() || "1";
+      sellPaper(sell.getAttribute("data-paper-sell") || "poc").catch((err) => say((err && err.message) || "The floor refused that redeem.", true));
       return;
     }
   }

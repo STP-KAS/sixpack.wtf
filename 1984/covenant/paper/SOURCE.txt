@@ -1,0 +1,13 @@
+Paper Hall actors compile with argent::build_file from
+michaelsutton/kaspa-ots-chain at d04d0fd9e954c4d781154c7406402d7db5a502c3.
+
+Argent pin: argent-lang/argent a7675a3203608b3c0220f287f82ce49503399fa9
+the same git rev as kaspa-ots-chain Cargo.toml.
+
+The source is tickets.ag-shaped (Floor issues Paper) plus a quote entry
+and an escrow live flag. It is not KCC-20. Do not relaunch
+launch::pocencept-1984 or launch::kusdt-1984. Do not weld the OTS
+receive-vault into these tags.
+
+Testnet-10 classroom paper. Not a security. Not a company share.
+Not Kaspa core.

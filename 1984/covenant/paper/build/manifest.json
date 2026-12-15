@@ -1,0 +1,176 @@
+{
+  "actors": [
+    {
+      "entries": [
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "outputs",
+            "outputs": [
+              {
+                "actors": [
+                  "Floor"
+                ],
+                "auth_index": 0,
+                "name": "next"
+              }
+            ]
+          },
+          "kind": "leader",
+          "name": "quote",
+          "routes": [
+            {
+              "output": "next",
+              "successor": {
+                "actor": "Floor",
+                "kind": "constructed",
+                "state": "updated"
+              }
+            }
+          ]
+        },
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "outputs",
+            "outputs": [
+              {
+                "actors": [
+                  "Floor"
+                ],
+                "auth_index": 0,
+                "name": "floor"
+              },
+              {
+                "actors": [
+                  "Paper"
+                ],
+                "auth_index": 1,
+                "name": "paper"
+              }
+            ]
+          },
+          "kind": "leader",
+          "name": "open",
+          "routes": [
+            {
+              "output": "floor",
+              "successor": {
+                "actor": "Floor",
+                "kind": "constructed",
+                "state": "next_floor"
+              }
+            },
+            {
+              "output": "paper",
+              "successor": {
+                "actor": "Paper",
+                "kind": "constructed",
+                "state": "escrow"
+              }
+            }
+          ]
+        }
+      ],
+      "name": "Floor",
+      "sil": "sil/Floor.sil",
+      "state": "FloorState"
+    },
+    {
+      "entries": [
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "outputs",
+            "outputs": [
+              {
+                "actors": [
+                  "Paper"
+                ],
+                "auth_index": 0,
+                "name": "next"
+              }
+            ]
+          },
+          "kind": "leader",
+          "name": "fill",
+          "routes": [
+            {
+              "output": "next",
+              "successor": {
+                "actor": "Paper",
+                "kind": "constructed",
+                "state": "filled"
+              }
+            }
+          ]
+        },
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "none"
+          },
+          "kind": "leader",
+          "name": "cancel",
+          "routes": []
+        },
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "outputs",
+            "outputs": [
+              {
+                "actors": [
+                  "Paper"
+                ],
+                "auth_index": 0,
+                "name": "next"
+              }
+            ]
+          },
+          "kind": "leader",
+          "name": "transfer",
+          "routes": [
+            {
+              "output": "next",
+              "successor": {
+                "actor": "Paper",
+                "kind": "constructed",
+                "state": "moved"
+              }
+            }
+          ]
+        },
+        {
+          "consumes": [],
+          "emits": {
+            "kind": "none"
+          },
+          "kind": "leader",
+          "name": "redeem",
+          "routes": []
+        }
+      ],
+      "name": "Paper",
+      "sil": "sil/Paper.sil",
+      "state": "PaperState"
+    }
+  ],
+  "app": "PaperHall",
+  "modules": [
+    "1984/covenant/paper/paper.ag"
+  ],
+  "root": "1984/covenant/paper/paper.ag",
+  "templates": [
+    {
+      "actor": "Floor",
+      "hash": null,
+      "symbol": "gen__floor_template"
+    },
+    {
+      "actor": "Paper",
+      "hash": null,
+      "symbol": "gen__paper_template"
+    }
+  ]
+}

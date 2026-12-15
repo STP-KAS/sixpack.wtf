@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+  applyPaperBuy,
+  applyPaperSell,
+  applyPractice,
+  applySpend,
+  freshState,
+  publicAccount,
+  publicPaper,
+  stepQuote,
+} from "./ledger.mjs";
+import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById } from "./paper.mjs";
+import { create1984Service } from "./service.mjs";
+import { shopVisit, world } from "./world.mjs";
+
+const USER = "kaspatest:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+const NOW = Date.UTC(2026, 11, 15, 18, 0, 0);
+const ARTIFACT_ID = "3a62f6bf7dd03f8038d5de0f7e10a2eb3198481bc570ceb899b819f492b43ab3";
+
+function desk() {
+  let state = null;
+  const svc = create1984Service({
+    squareOpen: true,
+    load: () => state || freshState(),
+    save: (next) => {
+      state = next;
+    },
+    fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+    now: () => NOW,
+    guests: {
+      async sessionKey({ token, address }) {
+        if (token !== "good" || address !== USER) throw new Error("This test tab does not match that address.");
+        return { key: "22".repeat(32), address };
+      },
+    },
+  });
+  return { svc, read: () => state };
+}
+
+function post(svc, pathname, body) {
+  return svc.handle({
+    method: "POST",
+    pathname,
+    query: new URLSearchParams(),
+    body: { address: USER, network: "testnet-10", token: "good", ...body },
+    ip: "127.0.0.1",
+  });
+}
+
+test("the Sutton pin compiled PaperHall and did not weld the OTS vault", () => {
+  const source = readFileSync(new URL("./covenant/paper/paper.ag", import.meta.url), "utf8");
+  const pin = readFileSync(new URL("./covenant/paper/SOURCE.txt", import.meta.url), "utf8");
+  const artifact = JSON.parse(readFileSync(new URL("./covenant/paper/build/artifact.json", import.meta.url), "utf8"));
+  assert.match(pin, /a7675a3203608b3c0220f287f82ce49503399fa9/);
+  assert.match(pin, /d04d0fd9e954c4d781154c7406402d7db5a502c3/);
+  assert.match(pin, /not KCC-20/i);
+  assert.match(pin, /Do not weld the OTS/);
+  assert.match(source, /app PaperHall/);
+  assert.match(source, /actor Floor/);
+  assert.match(source, /actor Paper/);
+  assert.match(source, /next_cents \* 4 <= cents \* 5/);
+  assert.match(source, /cents \* 4 <= next_cents \* 5/);
+  assert.match(source, /live: ESCROW/);
+  assert.match(source, /live: SHARE/);
+  assert.doesNotMatch(source, /blake3/);
+  assert.doesNotMatch(source, /receive_vault/);
+  assert.equal(artifact.app, "PaperHall");
+  assert.equal(artifact.id, ARTIFACT_ID);
+  assert.equal(artifact.generator.name, "argentc");
+  assert.doesNotMatch(JSON.stringify(artifact.root), /C:\\\\Users|C:\/Users/i);
+  assert.equal(ARGENT_APP, "PaperHall");
+  assert.equal(ARGENT_PIN, "a7675a3203608b3c0220f287f82ce49503399fa9");
+  assert.equal(OTS_CHAIN, "d04d0fd9e954c4d781154c7406402d7db5a502c3");
+  assert.equal(CAP_NUM, 5n);
+  assert.equal(CAP_DEN, 4n);
+  assert.match(PAPER_NOTE, /Not a security/);
+  assert.equal(PAPERS.length, 5);
+  assert.equal(paperById("hash").cents, 25);
+});
+
+test("the till fills a Paper share from POCencept and redeems it", () => {
+  let state = applyPractice(freshState(), { address: USER }, NOW).state;
+  const spendPaper = () =>
+    applySpend(state, { address: USER, shop: "paper", sku: "hash", rail: "poc", confirmed: true }, NOW);
+  assert.throws(spendPaper, /paper desk/);
+  const bought = applyPaperBuy(
+    state,
+    { address: USER, paper: "hash", shares: "2", rail: "poc", confirmed: true },
+    NOW
+  );
+  assert.equal(bought.result.ok, true);
+  assert.equal(bought.result.filled, true);
+  assert.equal(bought.result.ticker, "HASH");
+  assert.equal(bought.result.shares, "2");
+  assert.equal(bought.result.cents, "50");
+  assert.equal(bought.result.quote, "25");
+  const account = publicAccount(bought.state, USER);
+  assert.equal(account.paper.hash, "2");
+  assert.equal(account.poc, "1950");
+  const book = publicPaper(bought.state);
+  assert.equal(book.papers.find((row) => row.id === "hash").supply, "2");
+  const sold = applyPaperSell(
+    bought.state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc" },
+    NOW
+  );
+  assert.equal(sold.result.ok, true);
+  assert.equal(publicAccount(sold.state, USER).paper.hash, "1");
+  assert.equal(publicAccount(sold.state, USER).poc, "1975");
+  assert.throws(
+    () => applyPaperSell(sold.state, { address: USER, paper: "hash", shares: "1", rail: "kas" }, NOW),
+    /tKAS stays a buy rail/
+  );
+});
+
+test("the floor oracle refuses a quote step larger than 25 percent", () => {
+  const state = freshState();
+  const up = stepQuote(state, { paper: "hash", cents: "31" });
+  assert.equal(up.result.cents, "31");
+  assert.throws(() => stepQuote(state, { paper: "hash", cents: "32" }), /25 percent/);
+  assert.throws(() => stepQuote(state, { paper: "hash", cents: "19" }), /25 percent/);
+  const down = stepQuote(state, { paper: "hash", cents: "20" });
+  assert.equal(down.result.cents, "20");
+});
+
+test("the paper desk answers on the till and takes practice POCencept", async () => {
+  const { svc, read } = desk();
+  const home = await svc.handle({
+    method: "GET",
+    pathname: "/api/1984",
+    query: new URLSearchParams(),
+    body: {},
+    ip: "127.0.0.1",
+  });
+  assert.equal(home.status, 200);
+  assert.equal(home.body.papers.argent.app, "PaperHall");
+  assert.equal(home.body.papers.argent.pin, ARGENT_PIN);
+  const listed = await svc.handle({
+    method: "GET",
+    pathname: "/api/1984/paper",
+    query: new URLSearchParams(),
+    body: {},
+    ip: "127.0.0.1",
+  });
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.ok, true);
+  assert.match(listed.body.note, /Not a security/);
+  const purse = await post(svc, "/api/1984/practice", {});
+  assert.equal(purse.status, 200);
+  const spent = await post(svc, "/api/1984/spend", { shop: "paper", sku: "hash", rail: "poc", confirmed: true });
+  assert.equal(spent.status, 400);
+  assert.match(spent.body.error, /paper desk/);
+  const buy = await post(svc, "/api/1984/paper/buy", { paper: "dag", shares: "3", rail: "poc", confirmed: true });
+  assert.equal(buy.status, 200);
+  assert.equal(buy.body.ok, true);
+  assert.equal(buy.body.ticker, "DAG");
+  assert.equal(buy.body.shares, "3");
+  assert.equal(buy.body.cents, "120");
+  assert.equal(buy.body.account.paper.dag, "3");
+  const sold = await post(svc, "/api/1984/paper/sell", { paper: "dag", shares: "1", rail: "kusdt" });
+  assert.equal(sold.status, 200);
+  assert.equal(sold.body.account.paper.dag, "2");
+  assert.equal(read().paper.supply.dag, "2");
+});
+
+test("Paper Hall sits between the cafe and the mint", () => {
+  assert.equal(shopVisit("paper"), true);
+  const hall = world().buildings.find((row) => row.id === "paper");
+  assert.equal(hall.sign, "Paper");
+  assert.equal(hall.x, 16);
+  assert.equal(hall.y, 2);
+  const quill = world().npcs.find((row) => row.shop === "paper");
+  assert.equal(quill.name, "Quill");
+  assert.match(quill.line, /Not a security/);
+});

@@ -25,6 +25,16 @@ import {
 } from "./kcc20.mjs";
 import { burnNotes, cleanPool, depositNote, emptyPool, moveNotes } from "./olaf-pool.mjs";
 import { kusdHolding } from "./kusd.mjs";
+import {
+  creditShares,
+  debitShares,
+  paperById,
+  paperHolding,
+  publicPaper,
+  quoteCents,
+  recordFill,
+  stepQuote,
+} from "./paper.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -253,6 +263,7 @@ export function publicAccount(state, address) {
     tokens: tokenHoldings(state, base),
     olafPending: pendingFor(state, clean),
     ...kusdHolding(state, clean),
+    ...paperHolding(state, clean),
     receipts,
   };
 }
@@ -879,6 +890,7 @@ export function applySpend(state, input, now) {
   const address = assertTestnet(input.address);
   const shop = shopById(input.shop);
   if (!shop) throw new Error("That shop is not on the square.");
+  if (shop.id === "paper") throw new Error("Paper is bought on the paper desk.");
   const item = itemBySku(shop.id, input.sku);
   if (!item) throw new Error("That item is not on this counter.");
   if (input.rail !== "olaf" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
@@ -975,6 +987,145 @@ export function applySpend(state, input, now) {
     result: { ok: true, receipt, account: publicAccount(next, address), item: item.name, shop: shop.name },
   };
 }
+
+function creditToken(account, rail, cents) {
+  const [field] = fields(rail);
+  account[field] = String(bi(account[field]) + cents);
+}
+
+export function applyPaperBuy(state, input, now) {
+  const address = assertTestnet(input.address);
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const shares = BigInt(input.shares);
+  if (shares <= 0n) throw new Error("Type a share count above zero.");
+  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  if (input.rail === "olaf") throw new Error("Paper does not take OLAF.");
+  const peek = ensure(clone(state), address);
+  const quote = quoteCents(state, row.id);
+  const cents = quote * shares;
+  const today = dayKey(now);
+  const gate = checkRules(peek, { shop: "paper", rail: input.rail, cents, confirmed: !!input.confirmed }, today);
+  if (gate.needsConfirm) {
+    return {
+      state,
+      result: {
+        ok: false,
+        needsConfirm: true,
+        cents: String(cents),
+        error: "This is over your confirm line. Confirm it to pay.",
+      },
+    };
+  }
+  const next = clone(state);
+  const account = ensure(next, address);
+  if (input.rail === "kusdt" && account.kusdtFrozen) {
+    throw new Error("KUSDT is frozen on this address. POCencept and tKAS are not.");
+  }
+  let sompi = 0n;
+  let txid = "";
+  if (input.rail === "kas") {
+    const need = sompiForCents(cents, input.usdPerKas);
+    if (!input.payment || bi(input.payment.paid) < need) {
+      throw new Error("The payment is smaller than the quote.");
+    }
+    sompi = bi(input.payment.paid);
+    txid = input.payment.txid;
+    if (next.txids[txid]) throw new Error("That transaction was already used.");
+  } else {
+    const prepaid = bi(input.prepaidCents || 0);
+    if (prepaid < 0n || prepaid > cents) throw new Error("The covenant part does not match this price.");
+    const due = cents - prepaid;
+    if (due > 0n) takeToken(account, input.rail, due);
+    sompi = bi(input.chainSompi || 0);
+    txid = input.chainTxid || "";
+  }
+  bumpSpent(account, today, cents);
+  creditShares(next, address, row.id, shares);
+  const escrowId = recordFill(next, {
+    address,
+    paper: row.id,
+    shares: String(shares),
+    cents: String(cents),
+    rail: input.rail,
+  });
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-buy",
+    shop: "paper",
+    sku: row.id,
+    rail: input.rail,
+    cents,
+    sompi,
+    txid,
+    note: "Quill's Paper · " + row.ticker + " × " + String(shares) + " · escrow filled. Testnet paper. Not a security.",
+  });
+  if (input.rail === "kas") {
+    next.txids[txid] = { address, kind: "paper-buy", shop: "paper", sku: row.id, rail: "kas", receiptId: receipt.id };
+  }
+  return {
+    state: next,
+    result: {
+      ok: true,
+      peg: false,
+      filled: true,
+      escrow: escrowId,
+      paper: row.id,
+      ticker: row.ticker,
+      shares: String(shares),
+      cents: String(cents),
+      quote: String(quote),
+      receipt,
+      account: publicAccount(next, address),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export function applyPaperSell(state, input, now) {
+  const address = assertTestnet(input.address);
+  const row = paperById(input.paper);
+  if (!row) throw new Error("That paper is not on this floor.");
+  const shares = BigInt(input.shares);
+  if (shares <= 0n) throw new Error("Type a share count above zero.");
+  if (input.rail !== "poc" && input.rail !== "kusdt") {
+    throw new Error("Sell paper back to POCencept or KUSDT. tKAS stays a buy rail on this desk.");
+  }
+  const next = clone(state);
+  const account = ensure(next, address);
+  if (input.rail === "kusdt" && account.kusdtFrozen) {
+    throw new Error("KUSDT is frozen on this address. POCencept still pays.");
+  }
+  const quote = quoteCents(next, row.id);
+  const cents = quote * shares;
+  debitShares(next, address, row.id, shares);
+  creditToken(account, input.rail, cents);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "paper-sell",
+    shop: "paper",
+    sku: row.id,
+    rail: input.rail,
+    cents,
+    note: "Quill's Paper · sold " + row.ticker + " × " + String(shares) + " · redeem burned the share.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      paper: row.id,
+      ticker: row.ticker,
+      shares: String(shares),
+      cents: String(cents),
+      quote: String(quote),
+      receipt,
+      account: publicAccount(next, address),
+      book: publicPaper(next),
+    },
+  };
+}
+
+export { publicPaper, stepQuote };
 
 const STREAM_SHOP = "sistream";
 
