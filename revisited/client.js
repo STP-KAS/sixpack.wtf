@@ -1,7 +1,7 @@
 (function () {
   const BROWSER_KEY = "revisited-browser-v1";
   const GUEST_KEY = "revisited-guest-v1";
-  const TUNNEL = "https://bad43d545b41dd42-81-243-19-34.serveousercontent.com";
+  const TUNNEL = "https://e78279bb906c6ffc-81-243-19-34.serveousercontent.com";
   const button = document.getElementById("use-guest");
   const desk = document.getElementById("desk");
   const status = document.getElementById("status");
