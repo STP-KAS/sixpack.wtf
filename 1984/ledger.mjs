@@ -42,7 +42,7 @@ import {
   redeemShares,
   stepQuote,
 } from "./paper.mjs";
-import { verifyFloorQuote } from "./floor-oracle.mjs";
+import { verifyFloorOpen, verifyFloorQuote } from "./floor-oracle.mjs";
 import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
@@ -1175,7 +1175,7 @@ export function applyPaperTransfer(state, input, now) {
   };
 }
 
-export function applyPaperOpen(state, input, now) {
+export async function applyPaperOpen(state, input, now) {
   const address = assertTestnet(input.address);
   const row = paperById(input.paper);
   if (!row) throw new Error("That paper is not on this floor.");
@@ -1183,9 +1183,22 @@ export function applyPaperOpen(state, input, now) {
   if (shares <= 0n) throw new Error("Type a share count above zero.");
   if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
   if (input.rail === "olaf") throw new Error("Paper does not take OLAF.");
+  if (!input.oracleSig || !input.oraclePk) {
+    throw new Error("The floor oracle did not sign this open.");
+  }
   const peek = ensure(clone(state), address);
   const quote = quoteCents(state, row.id);
   const cents = quote * shares;
+  const seq = (state.paper && state.paper.seq) || "0";
+  const checked = await verifyFloorOpen({
+    paper: row.id,
+    shares: String(shares),
+    cents: String(quote),
+    seq,
+    address,
+    oracleSig: input.oracleSig,
+    oraclePk: input.oraclePk,
+  });
   const today = dayKey(now);
   const gate = checkRules(peek, { shop: "paper", rail: input.rail, cents, confirmed: !!input.confirmed }, today);
   if (gate.needsConfirm) {
@@ -1258,6 +1271,9 @@ export function applyPaperOpen(state, input, now) {
       shares: String(shares),
       cents: String(cents),
       quote: String(quote),
+      oracle: true,
+      open: "checkSig",
+      oracleId: checked.oracleId,
       receipt,
       account: publicAccount(next, address),
       book: publicPaper(next),

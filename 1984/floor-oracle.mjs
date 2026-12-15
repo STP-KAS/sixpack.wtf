@@ -1,12 +1,13 @@
 /** Desk Floor oracle for Paper Hall. Testnet classroom. Not a market.
- *  paper.ag Floor.quote requires blake2b(oracle_pk) == oracle and checkSig.
- *  This till verifies a BIP-340 signature over that quote step.
+ *  paper.ag Floor.quote and Floor.open require blake2b(oracle_pk) == oracle and checkSig.
+ *  This till verifies a BIP-340 signature over that quote step and that open.
  *  FIXTURE_ORACLE_PRIV is a debugger scalar. Never fund it. Never print it. */
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const FLOOR_QUOTE_TAG = "K1984/floor/quote";
+export const FLOOR_OPEN_TAG = "K1984/floor/open";
 
 const FIXTURE_ORACLE_PRIV = Uint8Array.from([
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -110,6 +111,60 @@ export async function verifyFloorQuote({ paper, cents, nowCents, seq, oracleSig,
   const digest = blake2b(preimage, { dkLen: 32 });
   if (!schnorr.verify(sig, digest, pk)) {
     throw new Error("The floor oracle did not sign this quote.");
+  }
+  return { ok: true, oracleId: bytesToHex(id), oraclePk: bytesToHex(pk) };
+}
+
+export function openPreimage({ paper, shares, cents, seq, address }) {
+  const enc = new TextEncoder();
+  const tag = enc.encode(FLOOR_OPEN_TAG);
+  const id = enc.encode(String(paper || "").toLowerCase());
+  const buyer = enc.encode(String(address || "").toLowerCase());
+  const out = new Uint8Array(tag.length + id.length + 24 + buyer.length);
+  out.set(tag, 0);
+  out.set(id, tag.length);
+  out.set(u64le(shares), tag.length + id.length);
+  out.set(u64le(cents), tag.length + id.length + 8);
+  out.set(u64le(seq), tag.length + id.length + 16);
+  out.set(buyer, tag.length + id.length + 24);
+  return out;
+}
+
+export async function signFloorOpen({ paper, shares, cents, seq, address, priv = FIXTURE_ORACLE_PRIV }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const preimage = openPreimage({ paper, shares, cents, seq, address });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  const pk = schnorr.getPublicKey(priv);
+  const sig = schnorr.sign(digest, priv);
+  return {
+    tag: FLOOR_OPEN_TAG,
+    paper: String(paper || "").toLowerCase(),
+    shares: String(shares),
+    cents: String(cents),
+    seq: String(seq || "0"),
+    address: String(address || "").toLowerCase(),
+    digest: bytesToHex(digest),
+    oracleSig: bytesToHex(sig),
+    oraclePk: bytesToHex(pk),
+    oracleId: bytesToHex(blake2b(pk, { dkLen: 32 })),
+  };
+}
+
+export async function verifyFloorOpen({ paper, shares, cents, seq, address, oracleSig, oraclePk, expectedId }) {
+  const { schnorr, blake2b } = await loadNoble();
+  const pk = hexToBytes(oraclePk);
+  const sig = hexToBytes(oracleSig);
+  if (pk.length !== 32) throw new Error("That oracle key is not 32 bytes.");
+  if (sig.length !== 64) throw new Error("That oracle signature is not 64 bytes.");
+  const id = blake2b(pk, { dkLen: 32 });
+  const want = expectedId ? hexToBytes(expectedId) : await floorOracleId();
+  if (want.length !== 32 || bytesToHex(id) !== bytesToHex(want)) {
+    throw new Error("That oracle is not this floor.");
+  }
+  const preimage = openPreimage({ paper, shares, cents, seq, address });
+  const digest = blake2b(preimage, { dkLen: 32 });
+  if (!schnorr.verify(sig, digest, pk)) {
+    throw new Error("The floor oracle did not sign this open.");
   }
   return { ok: true, oracleId: bytesToHex(id), oraclePk: bytesToHex(pk) };
 }

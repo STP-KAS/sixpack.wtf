@@ -18,7 +18,7 @@ import {
   stepQuote,
 } from "./ledger.mjs";
 import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById, quoteCents } from "./paper.mjs";
-import { otherOraclePriv, signFloorQuote } from "./floor-oracle.mjs";
+import { otherOraclePriv, signFloorOpen, signFloorQuote } from "./floor-oracle.mjs";
 import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
@@ -56,6 +56,24 @@ function post(svc, pathname, body) {
     body: { address: USER, network: "testnet-10", token: "good", ...body },
     ip: "127.0.0.1",
   });
+}
+
+async function signedOpen(state, input, now, priv) {
+  const quote = quoteCents(state, input.paper);
+  const seq = (state.paper && state.paper.seq) || "0";
+  const signed = await signFloorOpen({
+    paper: input.paper,
+    shares: input.shares,
+    cents: quote,
+    seq,
+    address: input.address,
+    priv,
+  });
+  return applyPaperOpen(
+    state,
+    { ...input, oracleSig: signed.oracleSig, oraclePk: signed.oraclePk },
+    now
+  );
 }
 
 test("the Sutton pin compiled PaperHall and did not weld the OTS vault", () => {
@@ -199,9 +217,9 @@ test("Paper.transfer moves shares and leaves supply put", () => {
   );
 });
 
-test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share", () => {
+test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share", async () => {
   let state = applyPractice(freshState(), { address: USER }, NOW).state;
-  const opened = applyPaperOpen(
+  const opened = await signedOpen(
     state,
     { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
     NOW
@@ -209,6 +227,8 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(opened.result.ok, true);
   assert.equal(opened.result.filled, false);
   assert.equal(opened.result.live, 1);
+  assert.equal(opened.result.oracle, true);
+  assert.equal(opened.result.open, "checkSig");
   assert.equal(publicAccount(opened.state, USER).paper.hash, "0");
   assert.equal(publicPaper(opened.state).papers.find((row) => row.id === "hash").supply, "0");
   assert.equal(publicPaper(opened.state).escrows.length, 1);
@@ -223,7 +243,7 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(publicAccount(cancelled.state, USER).poc, "2000");
   assert.equal(publicPaper(cancelled.state).papers.find((row) => row.id === "hash").supply, "0");
   assert.equal(publicPaper(cancelled.state).escrows.length, 0);
-  const again = applyPaperOpen(
+  const again = await signedOpen(
     cancelled.state,
     { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
     NOW
@@ -245,17 +265,17 @@ test("Floor.open holds escrow, Paper.cancel refunds, Paper.fill writes the share
   assert.equal(publicPaper(burned.state).papers.find((row) => row.id === "hash").supply, "0");
 });
 
-test("Floor.open spends prepaid covenant cents without a practice purse", () => {
-  assert.throws(
+test("Floor.open spends prepaid covenant cents without a practice purse", async () => {
+  await assert.rejects(
     () =>
-      applyPaperOpen(
+      signedOpen(
         freshState(),
         { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
         NOW
       ),
     /Not enough POCencept/
   );
-  const opened = applyPaperOpen(
+  const opened = await signedOpen(
     freshState(),
     { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true, prepaidCents: 25n },
     NOW
@@ -270,9 +290,9 @@ test("Floor.open spends prepaid covenant cents without a practice purse", () => 
   assert.equal(publicAccount(cancelled.state, USER).poc, "25");
 });
 
-test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
+test("Floor.open takes a tKAS payment and Paper.fill writes the share", async () => {
   const txid = "ab".repeat(32);
-  const opened = applyPaperOpen(
+  const opened = await signedOpen(
     freshState(),
     {
       address: USER,
@@ -299,7 +319,7 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
   assert.equal(publicAccount(burned.state, USER).paper.bps, "0");
   assert.equal(publicAccount(burned.state, USER).poc, "0");
   assert.equal(publicPaper(burned.state).papers.find((row) => row.id === "bps").supply, "0");
-  const again = applyPaperOpen(
+  const again = await signedOpen(
     freshState(),
     {
       address: USER,
@@ -315,9 +335,9 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
   const cancelled = applyPaperCancel(again.state, { address: USER, escrow: again.result.escrow }, NOW);
   assert.equal(cancelled.result.live, 0);
   assert.equal(publicAccount(cancelled.state, USER).poc, "0");
-  assert.throws(
+  await assert.rejects(
     () =>
-      applyPaperOpen(
+      signedOpen(
         freshState(),
         { address: USER, paper: "bps", shares: "1", rail: "kas", confirmed: true, usdPerKas: 0.05 },
         NOW
@@ -326,10 +346,60 @@ test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
   );
 });
 
+test("Floor.open refuses a signature from another key", async () => {
+  const state = applyPractice(freshState(), { address: USER }, NOW).state;
+  await assert.rejects(
+    () =>
+      signedOpen(
+        state,
+        { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+        NOW,
+        otherOraclePriv()
+      ),
+    /not this floor/
+  );
+  await assert.rejects(
+    () =>
+      applyPaperOpen(
+        state,
+        { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+        NOW
+      ),
+    /did not sign this open/
+  );
+  const opened = await signedOpen(
+    state,
+    { address: USER, paper: "hash", shares: "1", rail: "poc", confirmed: true },
+    NOW
+  );
+  assert.equal(opened.result.ok, true);
+  assert.equal(opened.result.oracle, true);
+  assert.equal(opened.result.open, "checkSig");
+  assert.equal(opened.result.live, 1);
+});
+
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {
   const { svc } = desk();
   const purse = await post(svc, "/api/1984/practice", {});
   assert.equal(purse.status, 200);
+  const foreignOpen = await signFloorOpen({
+    paper: "hash",
+    shares: "1",
+    cents: "25",
+    seq: "0",
+    address: USER,
+    priv: otherOraclePriv(),
+  });
+  const badOpen = await post(svc, "/api/1984/paper/open", {
+    paper: "hash",
+    shares: "1",
+    rail: "poc",
+    confirmed: true,
+    oracleSig: foreignOpen.oracleSig,
+    oraclePk: foreignOpen.oraclePk,
+  });
+  assert.equal(badOpen.status, 400);
+  assert.match(badOpen.body.error, /not this floor/);
   const buy = await post(svc, "/api/1984/paper/buy", { paper: "hash", shares: "2", rail: "poc", confirmed: true });
   assert.equal(buy.status, 200);
   const moved = await post(svc, "/api/1984/paper/transfer", { paper: "hash", shares: "1", to: PEER });
@@ -366,6 +436,8 @@ test("the till quotes through Floor.quote and transfers through Paper.transfer",
   const opened = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
   assert.equal(opened.status, 200);
   assert.equal(opened.body.filled, false);
+  assert.equal(opened.body.oracle, true);
+  assert.equal(opened.body.open, "checkSig");
   const cancelled = await post(svc, "/api/1984/paper/cancel", { escrow: opened.body.escrow });
   assert.equal(cancelled.status, 200);
   const opened2 = await post(svc, "/api/1984/paper/open", { paper: "dag", shares: "1", rail: "poc", confirmed: true });
@@ -394,6 +466,7 @@ test("the paper desk answers on the till and takes practice POCencept", async ()
   assert.equal(home.body.papers.argent.pin, ARGENT_PIN);
   assert.equal(home.body.papers.argent.oracle, true);
   assert.equal(home.body.papers.argent.quote, "checkSig");
+  assert.equal(home.body.papers.argent.open, "checkSig");
   const listed = await svc.handle({
     method: "GET",
     pathname: "/api/1984/paper",

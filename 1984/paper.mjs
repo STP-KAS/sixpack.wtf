@@ -88,6 +88,7 @@ export function publicPaper(state) {
       source: "1984/covenant/paper/paper.ag",
       oracle: true,
       quote: "checkSig",
+      open: "checkSig",
     },
     note: PAPER_NOTE,
     papers: PAPERS.map((row) => ({

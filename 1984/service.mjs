@@ -81,7 +81,7 @@ import { addTitle, mediaName, normalizeShare, publicStream, removeTitle, titleBy
 import { OLAF_DECIMALS } from "./kcc20.mjs";
 import { OLAF_NOTE } from "./olaf-note.mjs";
 import { assertDepositNote, publicPool } from "./olaf-pool.mjs";
-import { signFloorQuote } from "./floor-oracle.mjs";
+import { signFloorOpen, signFloorQuote, verifyFloorOpen } from "./floor-oracle.mjs";
 import { paperById, pruneOrphanShares, quoteCents } from "./paper.mjs";
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
@@ -870,6 +870,20 @@ export function create1984Service(deps) {
     const now = deps.now();
     const quote = await queue(async () => quoteCents(state, row.id));
     const cents = quote * shares;
+    if (body && body.oracleSig && body.oraclePk) {
+      await queue(async () => {
+        const seq = (state.paper && state.paper.seq) || "0";
+        await verifyFloorOpen({
+          paper: row.id,
+          shares: String(shares),
+          cents: String(quote),
+          seq,
+          address,
+          oracleSig: body.oracleSig,
+          oraclePk: body.oraclePk,
+        });
+      });
+    }
     const usd = rail === "kas" ? await price() : 0;
     let pay = null;
     if (rail === "kas") {
@@ -927,7 +941,22 @@ export function create1984Service(deps) {
       );
     }
     return await queue(async () => {
-      const out = applyPaperOpen(
+      const quoteNow = quoteCents(state, row.id);
+      const seq = (state.paper && state.paper.seq) || "0";
+      let oracleSig = body && body.oracleSig;
+      let oraclePk = body && body.oraclePk;
+      if (!oracleSig || !oraclePk) {
+        const signed = await signFloorOpen({
+          paper: row.id,
+          shares: String(shares),
+          cents: quoteNow,
+          seq,
+          address,
+        });
+        oracleSig = signed.oracleSig;
+        oraclePk = signed.oraclePk;
+      }
+      const out = await applyPaperOpen(
         state,
         {
           address,
@@ -940,6 +969,8 @@ export function create1984Service(deps) {
           prepaidCents: prepaid && prepaid.prepaidCents,
           chainSompi: prepaid && prepaid.chainSompi,
           chainTxid: prepaid && prepaid.chainTxid,
+          oracleSig,
+          oraclePk,
         },
         now
       );
