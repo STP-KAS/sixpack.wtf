@@ -1,7 +1,7 @@
 (function () {
   const BROWSER_KEY = "revisited-browser-v1";
   const GUEST_KEY = "revisited-guest-v1";
-  const TUNNEL = "https://schools-portrait-dealtime-forestry.trycloudflare.com";
+  const TUNNEL = "https://48ef0b26c3128f2d-81-243-19-34.serveousercontent.com";
   const button = document.getElementById("use-guest");
   const desk = document.getElementById("desk");
   const status = document.getElementById("status");
