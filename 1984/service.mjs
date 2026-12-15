@@ -546,7 +546,7 @@ export function create1984Service(deps) {
       return await quotePaper(body);
     }
     if (pathname === "/api/1984/guest/paper/open") {
-      return await openPaper(address, body);
+      return await openPaper(address, body, true);
     }
     if (pathname === "/api/1984/guest/paper/fill") {
       return await fillPaper(address, body);
@@ -833,7 +833,7 @@ export function create1984Service(deps) {
     });
   }
 
-  async function openPaper(address, body) {
+  async function openPaper(address, body, guest) {
     const row = paperById(body && body.paper);
     if (!row) throw new Error("That paper is not on this floor.");
     const shares = BigInt(body && body.shares);
@@ -842,6 +842,31 @@ export function create1984Service(deps) {
     const now = deps.now();
     const quote = await queue(async () => quoteCents(state, row.id));
     const cents = quote * shares;
+    const usd = rail === "kas" ? await price() : 0;
+    let pay = null;
+    if (rail === "kas") {
+      const gate = await queue(async () => {
+        const account = state.accounts[address.toLowerCase()] || { rules: {}, spentDay: "", spentCents: "0" };
+        return checkRules(account, { shop: "paper", rail: "kas", cents, confirmed: !!(body && body.confirmed) }, dayKey(now));
+      });
+      if (gate.needsConfirm) {
+        return {
+          status: 409,
+          body: { ok: false, needsConfirm: true, cents: String(cents), error: "This is over your confirm line. Confirm it to pay." },
+        };
+      }
+      const need = sompiForCents(cents, usd);
+      if (guest) {
+        const paid = await guestApi().pay({ token: body.token, address, sompi: need });
+        pay = await waitPayment(address, paid.txid, need);
+      } else {
+        const pasted = String((body && body.txid) || "").trim();
+        if (!pasted) {
+          return { status: 200, body: { ok: false, ready: true, cents: String(cents), sompi: need.toString(), quote: String(quote) } };
+        }
+        pay = await waitPayment(address, pasted, need);
+      }
+    }
     let prepaid = null;
     if (rail === "poc" || rail === "kusdt") {
       const gate = await queue(async () => {
@@ -882,6 +907,8 @@ export function create1984Service(deps) {
           shares: String(shares),
           rail,
           confirmed: !!(body && body.confirmed),
+          payment: pay,
+          usdPerKas: usd,
           prepaidCents: prepaid && prepaid.prepaidCents,
           chainSompi: prepaid && prepaid.chainSompi,
           chainTxid: prepaid && prepaid.chainTxid,
@@ -893,7 +920,11 @@ export function create1984Service(deps) {
       deps.save(state);
       return {
         status: 200,
-        body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+        body: {
+          ...out.result,
+          txids: (prepaid && prepaid.txids) || (pay && pay.txid ? [pay.txid] : undefined),
+          peg: !!(prepaid && prepaid.peg),
+        },
       };
     });
   }
@@ -1524,7 +1555,7 @@ export function create1984Service(deps) {
           return await quotePaper(body);
         }
         if (pathname === "/api/1984/paper/open") {
-          return await openPaper(address, body);
+          return await openPaper(address, body, false);
         }
         if (pathname === "/api/1984/paper/fill") {
           return await fillPaper(address, body);

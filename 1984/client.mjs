@@ -31,7 +31,7 @@ import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
 import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=84";
 import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=8";
 import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=1";
-const TUNNEL = "https://7e28fe75e380e11c-81-243-19-34.serveousercontent.com";
+const TUNNEL = "https://2394ea07f27b4fec-81-243-19-34.serveousercontent.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 const map = world();
 const view = document.getElementById("view");
@@ -5516,7 +5516,7 @@ function paintPaper() {
       return '<button type="button" class="buy" data-paper-sell="' + id + '">' + esc(label) + "</button>";
     })
     .join("");
-  const openBtn = rail === "poc" || rail === "kusdt"
+  const openBtn = rail === "poc" || rail === "kusdt" || rail === "kas"
     ? '<button type="button" class="buy" data-paper-open="' + esc(rail) + '">Open escrow ' + esc(chosen ? chosen.ticker : "HASH") + "</button>"
     : "";
   const mine = String((state.id && state.id.address) || "").toLowerCase();
@@ -5548,7 +5548,7 @@ function paintPaper() {
     '<input id="paper-to" class="dex-amt" spellcheck="false" autocomplete="off" placeholder="kaspatest:…" value="' + esc(paperTo) + '">' +
     "</div>" +
     '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "HASH") + "</button>" +
-    '<p class="fine">Buy with tKAS, POCencept, or KUSDT. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel. Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. tKAS stays a buy rail. Not a company share. Not Kaspa core.</p>' +
+    '<p class="fine">Buy and open escrow with tKAS, POCencept, or KUSDT. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel and refunds POCencept or KUSDT. A tKAS escrow fills or stays. Sell back to POCencept or KUSDT. Transfer is Argent Paper.transfer. Not a company share. Not Kaspa core.</p>' +
     "</div>" +
     '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
     "</div></div></div>";
@@ -5762,7 +5762,7 @@ async function openPaperEscrow(rail) {
     say("Type a share count above zero.", true);
     return;
   }
-  const pay = rail === "kusdt" ? "kusdt" : "poc";
+  const pay = rail === "kusdt" ? "kusdt" : rail === "kas" ? "kas" : "poc";
   spendBusy = true;
   try {
     const due = BigInt(chosen.cents || 0) * shares;
@@ -5776,6 +5776,7 @@ async function openPaperEscrow(rail) {
       shares: String(shares),
       rail: pay,
       confirmed: true,
+      txid: pay === "kas" ? paperTxid : undefined,
     }, 90000);
     if (!body.ok) {
       punch("shake");

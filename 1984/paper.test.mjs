@@ -17,6 +17,7 @@ import {
   stepQuote,
 } from "./ledger.mjs";
 import { ARGENT_APP, ARGENT_PIN, CAP_DEN, CAP_NUM, OTS_CHAIN, PAPERS, PAPER_NOTE, paperById } from "./paper.mjs";
+import { sompiForCents } from "./money.mjs";
 import { create1984Service } from "./service.mjs";
 import { shopVisit, world } from "./world.mjs";
 
@@ -212,6 +213,57 @@ test("Floor.open spends prepaid covenant cents without a practice purse", () => 
   assert.equal(publicAccount(opened.state, USER).poc, "0");
   const cancelled = applyPaperCancel(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
   assert.equal(publicAccount(cancelled.state, USER).poc, "25");
+});
+
+test("Floor.open takes a tKAS payment and Paper.fill writes the share", () => {
+  const txid = "ab".repeat(32);
+  const opened = applyPaperOpen(
+    freshState(),
+    {
+      address: USER,
+      paper: "bps",
+      shares: "1",
+      rail: "kas",
+      confirmed: true,
+      usdPerKas: 0.05,
+      payment: { paid: sompiForCents(10n, 0.05), txid },
+    },
+    NOW
+  );
+  assert.equal(opened.result.ok, true);
+  assert.equal(opened.result.peg, false);
+  assert.equal(opened.result.filled, false);
+  assert.equal(opened.result.live, 1);
+  assert.equal(opened.result.cents, "10");
+  assert.equal(publicPaper(opened.state).escrows[0].rail, "kas");
+  const filled = applyPaperFill(opened.state, { address: USER, escrow: opened.result.escrow }, NOW);
+  assert.equal(filled.result.filled, true);
+  assert.equal(publicAccount(filled.state, USER).paper.bps, "1");
+  const again = applyPaperOpen(
+    freshState(),
+    {
+      address: USER,
+      paper: "bps",
+      shares: "1",
+      rail: "kas",
+      confirmed: true,
+      usdPerKas: 0.05,
+      payment: { paid: sompiForCents(10n, 0.05), txid: "cd".repeat(32) },
+    },
+    NOW
+  );
+  const cancelled = applyPaperCancel(again.state, { address: USER, escrow: again.result.escrow }, NOW);
+  assert.equal(cancelled.result.live, 0);
+  assert.equal(publicAccount(cancelled.state, USER).poc, "0");
+  assert.throws(
+    () =>
+      applyPaperOpen(
+        freshState(),
+        { address: USER, paper: "bps", shares: "1", rail: "kas", confirmed: true, usdPerKas: 0.05 },
+        NOW
+      ),
+    /smaller than the quote/
+  );
 });
 
 test("the till quotes through Floor.quote and transfers through Paper.transfer", async () => {

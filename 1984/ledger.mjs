@@ -1174,9 +1174,8 @@ export function applyPaperOpen(state, input, now) {
   if (!row) throw new Error("That paper is not on this floor.");
   const shares = BigInt(input.shares);
   if (shares <= 0n) throw new Error("Type a share count above zero.");
-  if (input.rail !== "poc" && input.rail !== "kusdt") {
-    throw new Error("Open escrow with POCencept or KUSDT. tKAS stays a buy rail on this desk.");
-  }
+  if (input.rail !== "kas" && !RAILS.includes(input.rail)) throw new Error("Pick tKAS, POCencept, or KUSDT.");
+  if (input.rail === "olaf") throw new Error("Paper does not take OLAF.");
   const peek = ensure(clone(state), address);
   const quote = quoteCents(state, row.id);
   const cents = quote * shares;
@@ -1198,12 +1197,25 @@ export function applyPaperOpen(state, input, now) {
   if (input.rail === "kusdt" && account.kusdtFrozen) {
     throw new Error("KUSDT is frozen on this address. POCencept and tKAS are not.");
   }
-  const prepaid = bi(input.prepaidCents || 0);
-  if (prepaid < 0n || prepaid > cents) throw new Error("The covenant part does not match this price.");
-  const due = cents - prepaid;
-  if (due > 0n) takeToken(account, input.rail, due);
-  const sompi = bi(input.chainSompi || 0);
-  const txid = input.chainTxid || "";
+  let sompi = 0n;
+  let txid = "";
+  let prepaid = 0n;
+  if (input.rail === "kas") {
+    const need = sompiForCents(cents, input.usdPerKas);
+    if (!input.payment || bi(input.payment.paid) < need) {
+      throw new Error("The payment is smaller than the quote.");
+    }
+    sompi = bi(input.payment.paid);
+    txid = input.payment.txid;
+    if (next.txids[txid]) throw new Error("That transaction was already used.");
+  } else {
+    prepaid = bi(input.prepaidCents || 0);
+    if (prepaid < 0n || prepaid > cents) throw new Error("The covenant part does not match this price.");
+    const due = cents - prepaid;
+    if (due > 0n) takeToken(account, input.rail, due);
+    sompi = bi(input.chainSompi || 0);
+    txid = input.chainTxid || "";
+  }
   bumpSpent(account, today, cents);
   const escrowId = recordOpen(next, {
     address,
@@ -1223,6 +1235,9 @@ export function applyPaperOpen(state, input, now) {
     txid,
     note: "Quill's Paper · " + row.ticker + " × " + String(shares) + " · Argent Floor.open escrow. Testnet paper. Not a security.",
   });
+  if (input.rail === "kas") {
+    next.txids[txid] = { address, kind: "paper-open", shop: "paper", sku: row.id, rail: "kas", receiptId: receipt.id };
+  }
   return {
     state: next,
     result: {
