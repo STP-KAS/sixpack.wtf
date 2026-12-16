@@ -110,6 +110,11 @@ test("a move keeps the remainder and flips only the exchanged part", () => {
   const pointed = afterMove(lock, "spend", 2n, 40n, "dd", { 1: "kaspatest:remainder" });
   assert.equal(pointed[0].pegAddress, "kaspatest:remainder");
   assert.equal(pointed[0].id, "dd:1");
+  const shifted = afterMove(lock, "spend", 2n, 40n, "ee", { 1: "kaspatest:remainder", restTxid: "ff", restIndex: 2 });
+  assert.equal(shifted[0].id, "ff:2");
+  assert.equal(shifted[0].txid, "ff");
+  assert.equal(shifted[0].index, 2);
+  assert.equal(shifted[0].pegAddress, "kaspatest:remainder");
 });
 
 test("the public account adds chain cents and hides the opening", () => {

@@ -20,11 +20,17 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(mint, /data-mint-for="kdollar"/);
   assert.match(mint, /not a KSD mint/);
   assert.match(mint, /kas-vault-lab/);
+  assert.match(mint, /200 tKAS/);
+  assert.match(mint, /Spend it at the cafe/);
   assert.match(sliceFn(client, "mintTkasSompi"), /kind !== "5"/);
+  assert.match(sliceFn(client, "mintTkasSompi"), /kind !== "200"/);
   assert.match(sliceFn(client, "mintWithTkas"), /buyKdollar/);
   assert.doesNotMatch(sliceFn(client, "mintWithTkas"), /const buyOlaf = !picked/);
   assert.match(sliceFn(client, "mintKdollarSompi"), /\/api\/1984\/guest\/mint/);
+  assert.match(sliceFn(client, "spend"), /\/api\/1984\/guest\/spend/);
+  assert.match(sliceFn(client, "spend"), /rail === "poc"/);
   assert.match(service, /pathname === "\/api\/1984\/guest\/mint"/);
+  assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=212/);
+  assert.match(html, /1984\/client\.mjs\?v=213/);
 });

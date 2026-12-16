@@ -409,15 +409,78 @@ export function create1984Service(deps) {
     }
     if (pathname === "/api/1984/guest/spend") {
       if (body.shop === "paper") throw new Error("Paper is bought on the paper desk.");
-      const usd = await price();
       const shop = shopById(body.shop);
       const item = shop && itemBySku(shop.id, body.sku);
       if (!item) throw new Error("That item is not on this counter.");
+      const rail = classroomRail(body.rail || "kas");
+      const now = deps.now();
+      if (rail === "poc" || rail === "kusdt") {
+        const account = state.accounts[address] || { rules: {}, spentDay: "", spentCents: "0" };
+        const gate = checkRules(
+          account,
+          { shop: shop.id, rail, cents: item.cents, confirmed: !!body.confirmed },
+          dayKey(now)
+        );
+        if (gate.needsConfirm) {
+          return {
+            status: 409,
+            body: {
+              ok: false,
+              needsConfirm: true,
+              cents: item.cents,
+              error: "This is over your confirm line. Confirm it to pay.",
+            },
+          };
+        }
+        const water = shop.id === "cafe" && item.sku === "water";
+        const prepaid = await chainRail(address.toLowerCase() + ":" + rail, () =>
+          settleSpend({
+            pegLock: deps.pegLock,
+            guests,
+            address,
+            token: body.token,
+            rail,
+            cents: BigInt(item.cents),
+            now,
+            water,
+            getState: () => state,
+            setState: (next) =>
+              queue(async () => {
+                state = typeof next === "function" ? next(state) : next;
+                deps.save(state);
+              }),
+          })
+        );
+        return queue(async () => {
+          const out = applySpend(
+            state,
+            {
+              address,
+              shop: shop.id,
+              sku: item.sku,
+              rail,
+              confirmed: true,
+              prepaidCents: prepaid && prepaid.prepaidCents,
+              chainSompi: prepaid && prepaid.chainSompi,
+              chainTxid: prepaid && prepaid.chainTxid,
+            },
+            now
+          );
+          if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
+          state = out.state;
+          deps.save(state);
+          return {
+            status: 200,
+            body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+          };
+        });
+      }
+      const usd = await price();
       const account = state.accounts[address] || { rules: {}, spentDay: "", spentCents: "0" };
       const gate = checkRules(
         account,
         { shop: shop.id, rail: "kas", cents: item.cents, confirmed: !!body.confirmed },
-        dayKey(deps.now())
+        dayKey(now)
       );
       if (gate.needsConfirm) {
         return {
@@ -446,7 +509,7 @@ export function create1984Service(deps) {
             payment: seen,
             usdPerKas: usd,
           },
-          deps.now()
+          now
         );
         state = out.state;
         deps.save(state);
@@ -1643,9 +1706,10 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/spend") {
           if (body.shop === "paper") throw new Error("Paper is bought on the paper desk.");
-          const usd = body.rail === "kas" ? await price() : 0;
+          const rail = classroomRail(body.rail);
+          const usd = rail === "kas" ? await price() : 0;
           let pay = null;
-          if (body.rail === "kas") {
+          if (rail === "kas") {
             const item = itemBySku(body.shop, body.sku);
             if (!item) throw new Error("That item is not on this counter.");
             const gate = await queue(async () => {
@@ -1682,14 +1746,14 @@ export function create1984Service(deps) {
             pay = await waitPayment(address, pasted, sompiForCents(item.cents, usd));
           }
           let prepaid = null;
-          if (body.rail === "poc" || body.rail === "kusdt") {
+          if (rail === "poc" || rail === "kusdt") {
             const item = itemBySku(body.shop, body.sku);
             if (!item) throw new Error("That item is not on this counter.");
             const gate = await queue(async () => {
               const account = state.accounts[address.toLowerCase()] || { rules: {}, spentDay: "", spentCents: "0" };
               return checkRules(
                 account,
-                { shop: body.shop, rail: body.rail, cents: item.cents, confirmed: !!body.confirmed },
+                { shop: body.shop, rail, cents: item.cents, confirmed: !!body.confirmed },
                 dayKey(now)
               );
             });
@@ -1705,13 +1769,13 @@ export function create1984Service(deps) {
               };
             }
             const water = body.shop === "cafe" && body.sku === "water";
-            prepaid = await chainRail(address.toLowerCase() + ":" + body.rail, () =>
+            prepaid = await chainRail(address.toLowerCase() + ":" + rail, () =>
               settleSpend({
                 pegLock: deps.pegLock,
                 guests: deps.guests,
                 address,
                 token: body.token,
-                rail: body.rail,
+                rail,
                 cents: BigInt(item.cents),
                 now,
                 water,
@@ -1731,7 +1795,7 @@ export function create1984Service(deps) {
                 address,
                 shop: body.shop,
                 sku: body.sku,
-                rail: body.rail,
+                rail,
                 confirmed: body.confirmed,
                 payment: pay,
                 usdPerKas: usd,
@@ -1861,6 +1925,7 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/redeem") {
           const cents = parseDollars(body.amount);
+          const rail = classroomRail(body.rail);
           return await queue(async () => {
             const settled = await settleRedeem({
               pegLock: deps.pegLock,
@@ -1868,7 +1933,7 @@ export function create1984Service(deps) {
               pay: deps.pay,
               address,
               token: body.token,
-              rail: body.rail,
+              rail,
               cents,
               now,
               getState: () => state,
@@ -1879,7 +1944,7 @@ export function create1984Service(deps) {
             });
             if (settled) return settled;
             const before = clone(state);
-            const out = applyRedeem(state, { address, rail: body.rail, cents }, now);
+            const out = applyRedeem(state, { address, rail, cents }, now);
             state = out.state;
             deps.save(state);
             try {

@@ -30,7 +30,7 @@ export const RAILS_NOTE = Object.freeze({
     "A vault mint locks tKAS someone already holds. Mint K Dollar in the mint building is that lock on this square, at the live quote. KVOT is a price vote in coinbase extra, not a mint of dollars. Electricity is not a redeemable reserve.",
     "A counter, the ticket, the snacks, a hop, gifts, SI stream, and the roadster take tKAS or K Dollar. Hunt Hall takes the same. Paper Hall buys, holds, and sells TESLA, SPACEX, and NVIDIA. No perpetuals.",
     "Those rails are for a bill a stranger can take. This square is the classroom. A promise here does not buy the car, the service, the game, or the rental. TESLA, SPACEX, and NVIDIA are testnet papers, not company shares.",
-    "To pay on the square, swap tKAS for K Dollar at the bank. No tKAS, go to the bank. No K Dollar, go to the bank and swap.",
+    "To pay on the square, mint K Dollar or swap tKAS for K Dollar at the bank, then spend it at a counter. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS.",
   ]),
   links: Object.freeze([
     Object.freeze(["Why, what, how", "https://github.com/STP-KAS/1984-why-what-how"]),
@@ -41,7 +41,7 @@ export const RAILS_NOTE = Object.freeze({
   ]),
 });
 
-export const SWAP_PAY = "To pay for something, swap tKAS for K Dollar at the bank.";
+export const SWAP_PAY = "To pay for something, mint K Dollar, or swap tKAS for K Dollar at the bank, then spend it.";
 
 export function swapNeed(balances) {
   const poc = BigInt(balances.poc || 0);

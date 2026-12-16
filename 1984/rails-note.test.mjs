@@ -55,8 +55,9 @@ test("the rails note is short and points at the public note", () => {
   assert.ok(hrefs.includes("https://github.com/STP-KAS/kas-vault-lab"));
   assert.ok(hrefs.includes("https://shorless.com/how-it-works/"));
   assert.match(RAILS_NOTE.lines[6], /swap tKAS for K Dollar at the bank/);
+  assert.match(RAILS_NOTE.lines[6], /then spend it at a counter/);
   assert.match(RAILS_NOTE.lines[6], /No tKAS, go to the bank/);
-  assert.match(RAILS_NOTE.lines[6], /go to the bank and swap/);
+  assert.match(RAILS_NOTE.lines[6], /go to the mint or the bank/);
 });
 
 test("an empty K Dollar balance says to swap tKAS at the bank", () => {

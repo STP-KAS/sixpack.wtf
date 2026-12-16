@@ -732,11 +732,40 @@ async function landedRemainder(rpc, output) {
     PEG_UTXO_MS,
     "The Testnet-10 node stalled."
   );
-  const hit = (entries || []).find((entry) => {
-    const out = entry && entry.outpoint;
-    return out && Number(out.index) === 1 && BigInt(entry.amount) === BigInt(output.amount);
-  });
+  const hit = (entries || []).find((entry) => entry && BigInt(entry.amount) === BigInt(output.amount) && entry.outpoint);
   return hit ? String(hit.outpoint.transactionId) : "";
+}
+
+async function waitRemainderUtxo(address, amount) {
+  if (!address) return null;
+  const want = BigInt(amount);
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    try {
+      const rpc = await pegClient();
+      const { entries } = await callRpc(
+        rpc,
+        () => rpc.getUtxosByAddresses([address]),
+        PEG_UTXO_MS,
+        "The Testnet-10 node stalled."
+      );
+      const hit = (entries || []).find((entry) => entry && BigInt(entry.amount) === want && entry.outpoint);
+      if (hit) {
+        return { txid: String(hit.outpoint.transactionId), index: Number(hit.outpoint.index) };
+      }
+    } catch (err) {
+      if (!pegCallFailed(err)) throw err;
+    }
+    await sleep(PEG_POLL_MS);
+  }
+  throw new Error("The leftover lock is not on Testnet 10 yet. Redeem again.");
+}
+
+async function stampRemainder(nextPeg, amount) {
+  const address = nextPeg && nextPeg[1];
+  if (!address || BigInt(amount) <= 0n) return nextPeg;
+  const hit = await waitRemainderUtxo(address, amount);
+  return { ...nextPeg, restTxid: hit.txid, restIndex: hit.index };
 }
 
 async function readPeg(rpc, lock) {
@@ -864,7 +893,7 @@ export function createPegLock() {
         feeAddress: ownerAddress,
         outputs: out,
       });
-      return { txid, nextPeg };
+      return { txid, nextPeg: await stampRemainder(nextPeg, BigInt(lock.sompi) - pay) };
     },
 
     async exchange({ lock, ownerKey, take, ownerAddress }) {
@@ -895,7 +924,7 @@ export function createPegLock() {
         feeAddress: ownerAddress,
         outputs: out,
       });
-      return { txid, nextPeg };
+      return { txid, nextPeg: await stampRemainder(nextPeg, BigInt(lock.sompi) - pay) };
     },
 
     async spend({ lock, ownerKey, take, ownerAddress }) {
@@ -925,7 +954,7 @@ export function createPegLock() {
         feeAddress: ownerAddress,
         outputs: out,
       });
-      return { txid, nextPeg };
+      return { txid, nextPeg: await stampRemainder(nextPeg, BigInt(lock.sompi) - pay) };
     },
 
     async freeze({ lock, feeKey, feeAddress }) {

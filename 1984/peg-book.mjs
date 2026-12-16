@@ -113,7 +113,9 @@ export function afterMove(lock, entry, take, pay, txid, pegByIndex) {
   const payS = BigInt(pay);
   const restC = cents - takeC;
   const restS = sompi - payS;
-  const idAt = (index) => String(txid) + ":" + String(index);
+  const restTx = String((pegByIndex && (pegByIndex.restTxid || pegByIndex.txid)) || txid);
+  const restIndex = pegByIndex && pegByIndex.restIndex != null ? Number(pegByIndex.restIndex) : 1;
+  const idAt = (index) => String(index === 0 ? txid : restTx) + ":" + String(index);
   const pegAt = (index) => {
     const given = pegByIndex && pegByIndex[index];
     return given || lock.pegAddress;
@@ -122,7 +124,7 @@ export function afterMove(lock, entry, take, pay, txid, pegByIndex) {
     return [{ ...lock, id: idAt(0), txid: String(txid), index: 0, pegAddress: pegAt(0), frozen: !lock.frozen }];
   }
   const rest = restC > 0n
-    ? [{ ...lock, id: idAt(1), txid: String(txid), index: 1, pegAddress: pegAt(1), cents: String(restC), sompi: String(restS) }]
+    ? [{ ...lock, id: restTx + ":" + String(restIndex), txid: restTx, index: restIndex, pegAddress: pegAt(1), cents: String(restC), sompi: String(restS) }]
     : [];
   if (entry === "exchange") {
     const moved = {

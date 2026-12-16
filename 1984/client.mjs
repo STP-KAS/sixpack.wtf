@@ -16,7 +16,7 @@ import {
 } from "./money.mjs?v=3";
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
-import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=18";
+import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=19";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
@@ -3858,7 +3858,7 @@ function paintGuide() {
     "<li>Reed's Hunt Hall is the timber building east of the lot. Click Reed, then the board. Every row takes tKAS, POCencept stable, or KUSDT stable. Promise is not Buy. The pack stays hidden until it pays.</li>" +
     "<li>The goal of a peer-to-peer chain is a settlement between two people, including while almost nobody takes the coin. That bill is a car, an SI service, a game purchase, or a rented service. The ceiling is a till a stranger can receive on. Proof of stake hands the next block to coins already held. Kaspa is proof of work. It sequences the coin now. Sequencing applications on that work is in process, and this square is not that product. <a href=\"https://github.com/STP-KAS/stable-staghunt-theory/blob/main/CEILING.md\" target=\"_blank\" rel=\"noopener\">The ceiling</a> is the longer note.</li>" +
     "<li>The best case is stable money you can spend anywhere. Kaspa is volatile. A stable is the other way to hold a spend. Without one of those, the coin has no point. Peer to peer is the payment. Five percent of this portfolio is crypto. A profit stays in crypto, in a stable, to hold or to spend, rather than cashed out to fiat. The use is to spend it, and to use it, fast, anywhere. Applications and the other utilities matter as much as the coin, and sometimes more. Kaspa needs both before it leaves the bubble. Proof of stake offers part of that spend. It does not offer what scalable proof of work offers. That is settled. This square is still the classroom.</li>" +
-    "<li>Mint is the building with the Mint sign. Walk in and the mint card is open on Mint K Dollar. 5 tKAS, 20 tKAS, 50 tKAS, or Max locks already-held tKAS and invoices classroom K Dollar at the live quote. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. They do not mint dollars into a pool. Max leaves the miner fee. Name, Trade, and About sit under that line for open-name square-ledger tokens. Trade offers one open name for another. Copy puts an address on the clipboard. Mint more, send, or open a new name. Only the address that opened a name can mint more of it. The card shows that address. KAS, tKAS, USDT, KUSDT, POC, POCencept, OLAF, and 1984 are reserved. Open names sit on the card. Click a name to see the addresses, the amounts, and the ledger lines. A name that has reached its cap is under Completed. It is a square-ledger token. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Type 0 in Cap for no cap. There is no maximum.</li>" +
+    "<li>Mint is the building with the Mint sign. Walk in and the mint card is open on Mint K Dollar. 5 tKAS, 20 tKAS, 50 tKAS, 200 tKAS, or Max locks already-held tKAS and invoices classroom K Dollar at the live quote. Spend it at the cafe, the market, cinema, and the roadster. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. They do not mint dollars into a pool. Max leaves the miner fee. Name, Trade, and About sit under that line for open-name square-ledger tokens. Trade offers one open name for another. Copy puts an address on the clipboard. Mint more, send, or open a new name. Only the address that opened a name can mint more of it. The card shows that address. KAS, tKAS, USDT, KUSDT, POC, POCencept, OLAF, and 1984 are reserved. Open names sit on the card. Click a name to see the addresses, the amounts, and the ledger lines. A name that has reached its cap is under Completed. It is a square-ledger token. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Type 0 in Cap for no cap. There is no maximum.</li>" +
     "<li>Layer-Kaspa is on the side rail. Open a .kas name, or make one. The funded test wallet on this tab can inscribe more than one name. The first name is the default. domain/address on the balance bar changes it. This square keeps an index of names it inscribed or verified. The KNS testnet index is still the network record. No covenant is deployed. Visitors see the page. Only the owner can change it. The window has the title, a tagline, the welcome, a color, a link, and offers. A private note is separate. A short one is ciphertext in a Testnet-10 payload. A longer one stays encrypted on this desk. A pasted address uses the KNS app. This layer does not hide the path. It is not Tor.</li>" +
     "<li>Kachat is on the side rail. Paste the other kaspatest address and send a handshake. They accept it. Then you send messages. Each step is 0.01 POCencept. Messages only. The KaChat app on the chain is a different program.</li>" +
     "<li>Vault is on the side rail. It keeps a note on this square ledger and a rule for who may read it and when. The labels are a note, an NDA, an enterprise file, or other. A real secret does not belong here. This page checks the readers and the time. A covenant mark is a label. No covenant is deployed. Seal keeps the note and the rule.</li>" +
@@ -4131,9 +4131,9 @@ async function spend(rail, shop, sku) {
     let olafSpend = null;
     if (rail === "olaf") olafSpend = await olafPayPlan(listedCents(shop, sku));
     paySlip({ title: "Payment", steps: paySteps, index: 1, place: shop, kind: "" });
-    if (rail === "kas" && state.id.kind === "guest") {
-      say("Paying from this browser's funded wallet.");
-      const body = await post("/api/1984/guest/spend", { token: state.id.token, shop, sku, confirmed: true });
+    if (state.id.kind === "guest" && (rail === "kas" || rail === "poc")) {
+      say(rail === "kas" ? "Paying from this browser's funded wallet." : "Spending classroom K Dollar from the lock.");
+      const body = await post("/api/1984/guest/spend", { token: state.id.token, shop, sku, rail, confirmed: true });
       if (!body.ok) {
         punch("shake");
         say(body.error || "The shop refused the payment.", true);
@@ -5963,10 +5963,11 @@ function paintMint() {
     '<button type="button" data-mint-tkas="5" data-mint-for="kdollar">5 tKAS</button>' +
     '<button type="button" data-mint-tkas="20" data-mint-for="kdollar">20 tKAS</button>' +
     '<button type="button" data-mint-tkas="50" data-mint-for="kdollar">50 tKAS</button>' +
+    '<button type="button" data-mint-tkas="200" data-mint-for="kdollar">200 tKAS</button>' +
     '<button type="button" data-mint-tkas="max" data-mint-for="kdollar">Max</button>' +
     "</div>" +
     '<button type="button" id="mint-kdollar-go" class="dex-go">Mint K Dollar</button>' +
-    '<p class="fine">This locks already-held tKAS and invoices classroom K Dollar at the live quote. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. KVOT is a price vote, not a mint of dollars. <a href="https://github.com/STP-KAS/kas-vault-lab" target="_blank" rel="noopener">kas-vault-lab</a>.</p>' +
+    '<p class="fine">This locks already-held tKAS and invoices classroom K Dollar at the live quote. Spend it at the cafe, the market, cinema, and the roadster. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. KVOT is a price vote, not a mint of dollars. <a href="https://github.com/STP-KAS/kas-vault-lab" target="_blank" rel="noopener">kas-vault-lab</a>.</p>' +
     "</div>" +
     '<div id="mint-pane-mint">' +
     '<div class="dex-tabs">' + tab("more", "Mint") + tab("send", "Send") + tab("new", "New") + "</div>" +
@@ -6460,8 +6461,8 @@ function mintTkasSompi(kind) {
     if (have <= 0n) throw new Error("This wallet has no tKAS to mint with.");
     return have;
   }
-  if (kind !== "5" && kind !== "20" && kind !== "25" && kind !== "50") {
-    throw new Error("Pick 5, 20, 25, 50 tKAS, or Max.");
+  if (kind !== "5" && kind !== "20" && kind !== "25" && kind !== "50" && kind !== "200") {
+    throw new Error("Pick 5, 20, 25, 50, 200 tKAS, or Max.");
   }
   return BigInt(kind) * 100_000_000n;
 }
