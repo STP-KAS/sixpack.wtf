@@ -44,11 +44,16 @@ import {
   freshState,
   planSnap,
   publicAccount,
+  publicDex,
   publicHunts,
   streamOwns,
   publicMints,
   publicOffers,
   publicPaper,
+  applyDexPut,
+  applyDexBuy,
+  applyDexTransfer,
+  applyDexTake,
 } from "./ledger.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
@@ -645,6 +650,18 @@ export function create1984Service(deps) {
     if (pathname === "/api/1984/guest/paper/redeem") {
       return await redeemPaper(address, body);
     }
+    if (pathname === "/api/1984/guest/pool/put") {
+      return await putPool(address, body, true);
+    }
+    if (pathname === "/api/1984/guest/pool/buy") {
+      return await buyPool(address, body, true);
+    }
+    if (pathname === "/api/1984/guest/pool/transfer") {
+      return await transferPool(address, body);
+    }
+    if (pathname === "/api/1984/guest/pool/take") {
+      return await takePool(address, body);
+    }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
 
@@ -1226,6 +1243,165 @@ export function create1984Service(deps) {
     });
   }
 
+  function optionalTkas(raw) {
+    const s = String(raw || "").trim();
+    if (!s || s === "0") return 0n;
+    return parseTkas(s);
+  }
+
+  function optionalCents(body) {
+    if (body && body.dollar != null && String(body.dollar).trim() !== "") return parseDollars(body.dollar);
+    if (body && body.cents != null && String(body.cents).trim() !== "") {
+      const n = BigInt(String(body.cents).trim());
+      if (n < 0n) throw new Error("Type a K Dollar amount above zero.");
+      return n;
+    }
+    if (body && body.amount != null && String(body.amount).trim() !== "" && classroomRail(body.from) === "poc") {
+      return parseDollars(body.amount);
+    }
+    return 0n;
+  }
+
+  async function settleClassroomCents(address, body, cents) {
+    if (cents <= 0n) return null;
+    if (!deps.pegLock || !deps.guests) return null;
+    return chainRail(address.toLowerCase() + ":poc", () =>
+      settleSpend({
+        pegLock: deps.pegLock,
+        guests: guestApi(),
+        address,
+        token: body.token,
+        rail: "poc",
+        cents,
+        now: deps.now(),
+        getState: () => state,
+        setState: (next) =>
+          queue(async () => {
+            state = typeof next === "function" ? next(state) : next;
+            deps.save(state);
+          }),
+      })
+    );
+  }
+
+  function storedThenPay(address, want) {
+    const row = state.accounts[address.toLowerCase()] || {};
+    const have = BigInt(row.poolKas || 0);
+    if (want <= 0n) return { stored: 0n, pay: 0n };
+    const stored = have < want ? have : want;
+    return { stored, pay: want - stored };
+  }
+
+  async function putPool(address, body, guest) {
+    const guests = guest ? guestApi() : deps.guests;
+    if (guest) await guests.sessionKey({ token: body.token, address });
+    const sompi = optionalTkas(body.kas);
+    const cents = optionalCents(body);
+    const split = storedThenPay(address, sompi);
+    let payment = null;
+    if (split.pay > 0n) {
+      if (!guest || !guests || typeof guests.pay !== "function") {
+        throw new Error("Putting tKAS needs a funded test tab.");
+      }
+      const paid = await guests.pay({ token: body.token, address, sompi: split.pay });
+      payment = await waitPayment(address, paid.txid, split.pay);
+    }
+    const settled = await settleClassroomCents(address, body, cents);
+    return queue(async () => {
+      const out = applyDexPut(
+        state,
+        {
+          address,
+          payment,
+          storedSompi: split.stored,
+          cents,
+          prepaidCents: settled && settled.prepaidCents,
+        },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function buyPool(address, body, guest) {
+    const guests = guest ? guestApi() : deps.guests;
+    if (guest) await guests.sessionKey({ token: body.token, address });
+    const from = classroomRail(body.from || "kas");
+    const to = classroomRail(body.to || "poc");
+    if (from === "kas" && to === "poc") {
+      const sompi = optionalTkas(body.kas || body.amount);
+      const split = storedThenPay(address, sompi);
+      let payment = null;
+      if (split.pay > 0n) {
+        if (!guest || !guests || typeof guests.pay !== "function") {
+          throw new Error("Buying K Dollar needs a funded test tab.");
+        }
+        const paid = await guests.pay({ token: body.token, address, sompi: split.pay });
+        payment = await waitPayment(address, paid.txid, split.pay);
+      }
+      return queue(async () => {
+        const out = applyDexBuy(
+          state,
+          { address, from: "kas", to: "poc", payment, storedSompi: split.stored },
+          deps.now()
+        );
+        state = out.state;
+        deps.save(state);
+        return { status: 200, body: out.result };
+      });
+    }
+    if (from === "poc" && to === "kas") {
+      let cents = optionalCents({ ...body, from: "poc" });
+      if (cents <= 0n && body.amount) cents = parseDollars(body.amount);
+      if (cents <= 0n) throw new Error("Type a K Dollar amount above zero.");
+      const settled = await settleClassroomCents(address, body, cents);
+      return queue(async () => {
+        const out = applyDexBuy(
+          state,
+          { address, from: "poc", to: "kas", cents, prepaidCents: settled && settled.prepaidCents },
+          deps.now()
+        );
+        state = out.state;
+        deps.save(state);
+        return { status: 200, body: out.result };
+      });
+    }
+    throw new Error("The pool buys tKAS or K Dollar. Pick one side against the other.");
+  }
+
+  async function transferPool(address, body) {
+    if (body && body.token) await guestApi().sessionKey({ token: body.token, address });
+    return queue(async () => {
+      const out = applyDexTransfer(
+        state,
+        {
+          address,
+          to: body.to,
+          kind: body.kind,
+          shares: body.shares,
+          sompi: body.kas ? parseTkas(body.kas) : body.sompi,
+          cents: body.dollar ? parseDollars(body.dollar) : body.cents,
+        },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function takePool(address, body) {
+    if (body && body.token) await guestApi().sessionKey({ token: body.token, address });
+    return queue(async () => {
+      const out = applyDexTake(state, { address, shares: body.shares }, deps.now());
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
   async function home() {
     let usd = null;
     let oracleError = "";
@@ -1255,6 +1431,7 @@ export function create1984Service(deps) {
         offers: publicOffers(state),
         sites: publicSites(state),
         kns: publicKnsIndex(state),
+        dex: publicDex(state),
       },
     };
   }
@@ -1474,6 +1651,11 @@ export function create1984Service(deps) {
         if (method === "GET" && pathname === "/api/1984/vault") {
           const who = assertTestnet(query.get("address"));
           return { status: 200, body: { ok: true, ...publicVaults(state, who, deps.now()) } };
+        }
+        if (method === "GET" && pathname === "/api/1984/pool") {
+          const raw = query.get("address") || "";
+          const who = raw ? assertTestnet(raw) : "";
+          return { status: 200, body: { ok: true, ...publicDex(state, who) } };
         }
         if (method === "GET" && pathname === "/api/1984/hunts") {
           const raw = query.get("address") || "";
@@ -1859,6 +2041,18 @@ export function create1984Service(deps) {
             deps.save(state);
             return { status: 200, body: out.result };
           });
+        }
+        if (pathname === "/api/1984/pool/put") {
+          return await putPool(address, body, !!body.token);
+        }
+        if (pathname === "/api/1984/pool/buy") {
+          return await buyPool(address, body, !!body.token);
+        }
+        if (pathname === "/api/1984/pool/transfer") {
+          return await transferPool(address, body);
+        }
+        if (pathname === "/api/1984/pool/take") {
+          return await takePool(address, body);
         }
         if (pathname === "/api/1984/exchange") {
           const cents = parseDollars(body.amount);

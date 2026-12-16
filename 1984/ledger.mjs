@@ -57,6 +57,9 @@ import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
 import { SHOPS, huntById, itemBySku, shopById } from "./world.mjs";
+import { mintedShares, publicDex, quoteBuy, quoteTake, readDex } from "./dex-pool.mjs";
+
+export { publicDex } from "./dex-pool.mjs";
 
 export function freshState() {
   return { accounts: {}, txids: {}, receipts: [], redeemedSompi: "0", seq: "0", hunts: {}, mints: {}, offers: [] };
@@ -113,6 +116,8 @@ function ensure(state, address) {
       spentDay: "",
       spentCents: "0",
       seq: "0",
+      poolKas: "0",
+      poolShares: "0",
     };
   }
   settleRails(state.accounts[key]);
@@ -252,6 +257,8 @@ export function publicAccount(state, address) {
     spentDay: "",
     spentCents: "0",
     seq: "0",
+    poolKas: "0",
+    poolShares: "0",
   };
   const receipts = state.receipts.filter((row) => row.address.toLowerCase() === clean.toLowerCase()).slice(-12);
   const locks = splitLock(base);
@@ -283,6 +290,8 @@ export function publicAccount(state, address) {
     ...kusdHolding(state, clean),
     ...paperHolding(state, clean),
     receipts,
+    poolKas: String(bi(base.poolKas)),
+    poolShares: String(readDex(state).holders[clean.toLowerCase()] || base.poolShares || "0"),
   };
 }
 
@@ -1830,6 +1839,263 @@ export function applyExchange(state, input, now) {
     note: "Swapped ledger tags. Locked stayed locked. The purse stayed a purse. No tKAS moved.",
   });
   return { state: next, result: { ok: true, receipt, account: publicAccount(next, address) } };
+}
+
+function ensureDex(state) {
+  const dex = readDex(state);
+  state.dex = {
+    sompi: dex.sompi,
+    cents: dex.cents,
+    shares: dex.shares,
+    holders: { ...dex.holders },
+  };
+  return state.dex;
+}
+
+function setHolder(dex, address, shares) {
+  const key = address.toLowerCase();
+  if (shares <= 0n) delete dex.holders[key];
+  else dex.holders[key] = String(shares);
+}
+
+function takePoolKas(account, sompi) {
+  const have = bi(account.poolKas);
+  if (have < sompi) throw new Error("Not enough stored tKAS in this pool.");
+  account.poolKas = String(have - sompi);
+}
+
+function addPoolKas(account, sompi) {
+  account.poolKas = String(bi(account.poolKas) + sompi);
+}
+
+export function applyDexPut(state, input, now) {
+  const address = assertTestnet(input.address);
+  const paid = input.payment ? bi(input.payment.paid) : 0n;
+  const stored = bi(input.storedSompi);
+  const dSompi = paid + stored;
+  const dCents = bi(input.cents);
+  if (dSompi <= 0n && dCents <= 0n) throw new Error("Put tKAS, K Dollar, or both.");
+  const next = clone(state);
+  const account = ensure(next, address);
+  if (stored > 0n) takePoolKas(account, stored);
+  if (dCents > 0n) {
+    const prepaid = bi(input.prepaidCents);
+    if (prepaid > dCents) throw new Error("The prepaid K Dollar is larger than this put.");
+    const due = dCents - prepaid;
+    if (due > 0n) takeToken(account, "poc", due);
+  }
+  const dex = ensureDex(next);
+  const minted = mintedShares(dex, dSompi, dCents);
+  if (paid > 0n) {
+    const txid = input.payment && input.payment.txid;
+    if (!txid) throw new Error("Putting tKAS needs an accepted Testnet-10 transaction.");
+    const seen = next.txids && next.txids[txid];
+    if (seen) throw new Error("That transaction was already used.");
+    next.txids[txid] = { address, kind: "dex-put", receiptId: "" };
+  }
+  dex.sompi = String(bi(dex.sompi) + dSompi);
+  dex.cents = String(bi(dex.cents) + dCents);
+  dex.shares = String(bi(dex.shares) + minted);
+  const mine = bi(dex.holders[address.toLowerCase()]) + minted;
+  setHolder(dex, address, mine);
+  account.poolShares = String(mine);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-put",
+    rail: dCents > 0n ? "poc" : "kas",
+    cents: dCents,
+    sompi: dSompi,
+    txid: (input.payment && input.payment.txid) || "",
+    note: "Put into the classroom pool. Shares " + minted.toString() + ". Not Kaspa Dollar.",
+  });
+  if (paid > 0n) next.txids[input.payment.txid].receiptId = receipt.id;
+  return {
+    state: next,
+    result: {
+      ok: true,
+      receipt,
+      account: publicAccount(next, address),
+      dex: publicDex(next, address),
+      minted: String(minted),
+    },
+  };
+}
+
+export function applyDexBuy(state, input, now) {
+  const address = assertTestnet(input.address);
+  const from = classroomRail(input.from);
+  const to = classroomRail(input.to);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const x = bi(dex.sompi);
+  const y = bi(dex.cents);
+  let paid = 0n;
+  let stored = 0n;
+  let centsIn = 0n;
+  let out = 0n;
+  let rail = "poc";
+  if (from === "kas" && to === "poc") {
+    paid = input.payment ? bi(input.payment.paid) : 0n;
+    stored = bi(input.storedSompi);
+    const dx = paid + stored;
+    out = quoteBuy(x, y, dx);
+    if (stored > 0n) takePoolKas(account, stored);
+    if (paid > 0n) {
+      const txid = input.payment && input.payment.txid;
+      if (!txid) throw new Error("Buying K Dollar needs an accepted Testnet-10 transaction.");
+      const seen = next.txids && next.txids[txid];
+      if (seen) throw new Error("That transaction was already used.");
+      next.txids[txid] = { address, kind: "dex-buy", receiptId: "" };
+    }
+    creditToken(account, "poc", out);
+    dex.sompi = String(x + dx);
+    dex.cents = String(y - out);
+    rail = "poc";
+    const receipt = pushReceipt(next, account, {
+      at: now,
+      kind: "dex-buy",
+      rail,
+      cents: out,
+      sompi: dx,
+      txid: (input.payment && input.payment.txid) || "",
+      note: "Bought classroom K Dollar from the pool. Not a SquarePeg lock. Not Kaspa Dollar.",
+    });
+    if (paid > 0n) next.txids[input.payment.txid].receiptId = receipt.id;
+    return {
+      state: next,
+      result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), out: String(out) },
+    };
+  }
+  if (from === "poc" && to === "kas") {
+    centsIn = bi(input.cents);
+    out = quoteBuy(y, x, centsIn);
+    const prepaid = bi(input.prepaidCents);
+    if (prepaid > centsIn) throw new Error("The prepaid K Dollar is larger than this buy.");
+    const due = centsIn - prepaid;
+    if (due > 0n) takeToken(account, "poc", due);
+    addPoolKas(account, out);
+    dex.cents = String(y + centsIn);
+    dex.sompi = String(x - out);
+    const receipt = pushReceipt(next, account, {
+      at: now,
+      kind: "dex-buy",
+      rail: "kas",
+      cents: centsIn,
+      sompi: out,
+      note: "Bought classroom tKAS from the pool. Stored on this address. Not a UTXO. Not Kaspa Dollar.",
+    });
+    return {
+      state: next,
+      result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), out: String(out) },
+    };
+  }
+  throw new Error("The pool buys tKAS or K Dollar. Pick one side against the other.");
+}
+
+export function applyDexTransfer(state, input, now) {
+  const address = assertTestnet(input.address);
+  const to = assertTestnet(input.to);
+  if (address.toLowerCase() === to.toLowerCase()) throw new Error("Transfer to another kaspatest address.");
+  const kind = String(input.kind || "shares").toLowerCase();
+  const next = clone(state);
+  const fromAcc = ensure(next, address);
+  const toAcc = ensure(next, to);
+  const dex = ensureDex(next);
+  if (kind === "shares") {
+    const move = bi(input.shares);
+    if (move <= 0n) throw new Error("Type a share count above zero.");
+    const have = bi(dex.holders[address.toLowerCase()]);
+    if (have < move) throw new Error("Not enough pool shares.");
+    setHolder(dex, address, have - move);
+    setHolder(dex, to, bi(dex.holders[to.toLowerCase()]) + move);
+    fromAcc.poolShares = String(have - move);
+    toAcc.poolShares = String(bi(dex.holders[to.toLowerCase()]));
+    const receipt = pushReceipt(next, fromAcc, {
+      at: now,
+      kind: "dex-transfer",
+      rail: "kas",
+      cents: 0n,
+      sompi: 0n,
+      note: "Transferred " + move.toString() + " pool shares to another address.",
+    });
+    return {
+      state: next,
+      result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), to: publicAccount(next, to) },
+    };
+  }
+  if (kind === "kas" || kind === "tkas") {
+    const sompi = bi(input.sompi);
+    if (sompi <= 0n) throw new Error("Type a tKAS amount above zero.");
+    takePoolKas(fromAcc, sompi);
+    addPoolKas(toAcc, sompi);
+    const receipt = pushReceipt(next, fromAcc, {
+      at: now,
+      kind: "dex-transfer",
+      rail: "kas",
+      sompi,
+      note: "Transferred stored pool tKAS. Classroom sleeve. Not a UTXO.",
+    });
+    return {
+      state: next,
+      result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), to: publicAccount(next, to) },
+    };
+  }
+  if (kind === "poc" || kind === "kdollar") {
+    const cents = bi(input.cents);
+    if (cents <= 0n) throw new Error("Type a K Dollar amount above zero.");
+    takeToken(fromAcc, "poc", cents);
+    creditToken(toAcc, "poc", cents);
+    const receipt = pushReceipt(next, fromAcc, {
+      at: now,
+      kind: "dex-transfer",
+      rail: "poc",
+      cents,
+      note: "Transferred classroom K Dollar. Not Kaspa Dollar.",
+    });
+    return {
+      state: next,
+      result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), to: publicAccount(next, to) },
+    };
+  }
+  throw new Error("Transfer shares, stored tKAS, or K Dollar.");
+}
+
+export function applyDexTake(state, input, now) {
+  const address = assertTestnet(input.address);
+  const burn = bi(input.shares);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const have = bi(dex.holders[address.toLowerCase()]);
+  if (burn > have) throw new Error("Not enough pool shares.");
+  const got = quoteTake(dex, burn);
+  dex.sompi = String(bi(dex.sompi) - got.sompi);
+  dex.cents = String(bi(dex.cents) - got.cents);
+  dex.shares = String(bi(dex.shares) - burn);
+  setHolder(dex, address, have - burn);
+  account.poolShares = String(have - burn);
+  if (got.cents > 0n) creditToken(account, "poc", got.cents);
+  if (got.sompi > 0n) addPoolKas(account, got.sompi);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-take",
+    rail: "poc",
+    cents: got.cents,
+    sompi: got.sompi,
+    note: "Took " + burn.toString() + " shares out of the classroom pool.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      receipt,
+      account: publicAccount(next, address),
+      dex: publicDex(next, address),
+      sompi: String(got.sompi),
+      cents: String(got.cents),
+    },
+  };
 }
 
 export function applyChainLock(state, input, now) {
