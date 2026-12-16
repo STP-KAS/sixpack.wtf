@@ -16,8 +16,8 @@ import {
 } from "./money.mjs?v=3";
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
-import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=17";
-import { SHORLESS_NOTE, shorlessGateHtml } from "./shorless-note.mjs?v=2";
+import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=18";
+import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -2806,7 +2806,7 @@ function paintLockPreview() {
     el.textContent = formatTkas(sompi) + " tKAS shields about " + tag + " OLAF at " + price + ". 1.00 stays one dollar from that moment. The note stays in this browser.";
     return;
   }
-  el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " at " + price + ". Redeem returns this tKAS. A later price does not change the lock.";
+  el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. A later price does not change the lock. Not Kaspa Dollar. Not a stablecoin.";
 }
 
 function clerkFigure(id) {
@@ -2954,7 +2954,7 @@ function paintBank() {
     const payId = payKas ? "lock-amt" : "redeem-amt";
     const payValue = payKas ? lockDraft : redeemDraft;
     const previewId = payKas ? "lock-preview" : "ledger-preview";
-    const opt = (selected) => ["kas", "poc", "kusdt", "kusd", "olaf"].map((id) =>
+    const opt = (selected) => ["kas", "poc"].map((id) =>
       '<option value="' + id + '"' + (id === selected ? " selected" : "") + ">" + DEX_ASSET[id] + "</option>"
     ).join("");
     const kusdNote = dexFrom === "kusd" || dexTo === "kusd"
@@ -2981,7 +2981,7 @@ function paintBank() {
       "</div>" +
       swapLoadHtml() +
       (payKas
-        ? '<details class="paid-already"' + (lockTxid ? " open" : "") + '><summary>Already sent tKAS? Paste the txid</summary><textarea id="lock-txid" rows="2">' + esc(lockTxid) + "</textarea></details>"
+        ? '<details class="paid-already"' + (lockTxid ? " open" : "") + '><summary>Already sent tKAS? Paste a kaspatest: URI or a txid. Never a seed.</summary><textarea id="lock-txid" rows="2">' + esc(lockTxid) + "</textarea></details>"
         : "") +
       (dexTo === "olaf"
         ? '<p class="fine">tKAS shields OLAF at the live quote. 1.00 OLAF stays one dollar from that moment. The till checks the witness and does not keep it. There is no chain payout.</p>'
@@ -3009,7 +3009,25 @@ function paintBank() {
       });
       const tx = document.getElementById("lock-txid");
       if (tx) tx.addEventListener("input", () => {
-        lockTxid = fieldValue("lock-txid").trim();
+        const raw = fieldValue("lock-txid").trim();
+        const pay = shorlessPay(raw);
+        if (raw && !pay.kind) {
+          swapNote("Pay with a kaspatest: URI or a pasted txid. Never a seed.", "bad");
+          lockTxid = "";
+          return;
+        }
+        if (pay.kind === "address") {
+          lockTxid = "";
+          if (pay.amount) {
+            lockDraft = pay.amount;
+            const amtBox = document.getElementById("lock-amt");
+            if (amtBox) amtBox.value = pay.amount;
+            paintLockPreview();
+          }
+          swapNote("That is a pay-to address. Paste the 64-hex txid after the send.", "");
+          return;
+        }
+        lockTxid = pay.value;
       });
     } else {
       paintLedgerPreview();
@@ -3102,7 +3120,7 @@ function pressRedeem() {
   }
   const rail = dexFrom === "poc" || dexFrom === "kusdt" || dexFrom === "kusd" ? dexFrom : dexTo;
   if (rail !== "poc" && rail !== "kusdt" && rail !== "kusd") {
-    swapNote("Redeem returns POCencept, KUSDT, or KUSD as tKAS.", "bad");
+    swapNote("Redeem returns K Dollar as tKAS.", "bad");
     return;
   }
   if (dexFrom === rail && dexTo === "kas") {
@@ -3830,8 +3848,8 @@ function paintGuide() {
     "<li>Need coins: Use a funded test address on the welcome gate. The list of those addresses is on 1984 raw idea. The faucet is closed. Mine your own tKAS. The practice purse is in the books desk at the bank. That purse is play money.</li>" +
     "<li class=\"only-desk\">On a computer, hold the left mouse button and move to look all the way around. Click the ground to point where you walk, or use the keyboard. Stand next to a building and click it to walk in. The bank opens as a swap. In the cafe, take a seat and the menu blinks, or order at the blinking counter. The mint opens as soon as you walk in. The market opens at the counter. Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Once it is yours, Launch into space is the gold button. The showroom still opens when you click Pike or the sign. W A S D move the way you look. The arrow keys do too. G gets in or out. Get out is the gold button. Esc closes the card, then leaves the room. Square leaves too. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema.</li>" +
     "<li class=\"only-phone\">On a phone, drag a finger to look. Tap the ground to walk or drive. Tap a building you are next to and you walk in. Sit in the cafe, then the menu or the card. The mint and the bank open as soon as you walk in. Square leaves the room. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema. Buy a roadster. See what happens. That gold button is on the square, and the parking lot sells it. Once it is yours, Launch into space is the gold button. Get out walks. Use a funded test address. This money is tKAS. With tKAS you can go to the bank.</li>" +
-    "<li>To pay for something, swap tKAS for POCencept and KUSDT at the bank. No tKAS, go to the bank. No POCencept, or no KUSDT, go to the bank and swap. To hold OLAF, shield tKAS at the bank. OLAF on the left bar holds the receive code and a private send. The note stays in this browser. A POCencept stable swap, a KUSDT stable swap, or a shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 10 rate, and it is extra KAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
-    "<li>Venn's bank opens as a swap. You pay one asset and you receive another. tKAS is the coin. POCencept is a KCC-20 Final token with no freeze. KUSDT is a KCC-20 Final token. Its frozen supply was not minted. The bank still locks tKAS in a separate SquarePeg covenant under those names, and redeem returns that lock. The freeze switch is only on the square's KUSDT lock. OLAF is a shielded dollar note. 1.00 is one dollar of tKAS at the quote when the note was made. A later quote does not reprice it. Redeem does not pay that tKAS back. The bank only swaps tKAS into OLAF. OLAF on the left bar holds the note. The key stays in this browser. The Result line says whether a swap landed. While the wallet is opening for a tKAS swap, the steps stay on the card. What are the rails? opens the same note. Rails is the short page.</li>" +
+    "<li>To pay for something, swap tKAS for K Dollar at the bank, or mint K Dollar in the mint building. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS. A shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 10 rate, and it is extra KAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
+    "<li>Venn's bank opens as a swap. You pay one asset and you receive another. tKAS is the coin. K Dollar is the classroom invoice. The bank locks already-held tKAS in a SquarePeg covenant and invoices K Dollar at the live quote. Redeem returns that lock. A later quote does not reprice it. This is not Kaspa Dollar the product and not a stablecoin. The Result line says whether a swap landed. While the wallet is opening for a tKAS swap, the steps stay on the card. What are the rails? opens the same note. Rails is the short page.</li>" +
     "<li>Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Click the car or the sign on the lot. Once it is yours, you are in the car and Launch into space is the large gold button. Get out is the other gold button. Thrusters show while it moves. Inside a shop you are on foot. In the cafe, take a seat and the menu blinks, or order at the counter. The mint opens when you walk in. Launch, while you are in the car and outside, plays two short films beside the rocket first, with the sound on, for context. The left film plays, then the right film. A bar fills across both films, so the launch is on its way. The launch starts when the second film ends. When both films are done, those screens go. The stack stands on the launch mount. The tower stands beside it. The ship lifts off the mount when the count reaches zero. Communications play on the launch, then stay quiet. They stay off in space. The ship and the booster separate in a short shot. After the booster is gone, the ship coasts, then the roadster leaves. The coast and the release stay quiet. A bar fills until the car leaves the ship. End the flight shows then. Simulation theory is the click after you end it. That button warns that it brings you back to the simulation on Earth. From there you can pay for the Moon, Mars, Jupiter, Saturn, or go into the abyss, with tKAS, POCencept stable, KUSDT stable, or OLAF. Go into the abyss: the roadster leaves Earth, flies through the Milky Way, and keeps going past it. The old roadster is already out there. The way there is ten seconds. The Moon, Mars, Jupiter, and Saturn fill the window the way the Earth does. Once you arrive, the same rails can send you to another world, or into the abyss. The card lines are the flight. On that hop the end popup waits ten seconds.</li>" +
     "<li>The Moon map is NASA. Mars and Jupiter are <a href=\"https://www.solarsystemscope.com/textures\" target=\"_blank\" rel=\"noopener\">Solar System Scope</a>, CC BY 4.0. The Earth limb plays the Earth film. One play is one full turn, west to east. The Earth is already turning on the pad, before liftoff, and the turn is slow. The Saturn cruise plays the Saturn film.</li>" +
     "<li>The balances stay in a clear bar under the site tabs, on the square, in a shop, in the cinema, and on a flight. It reads tKAS, POC, KUSDT, and OLAF, then the kaspatest address and the chosen .kas name. domain/address on that bar changes the default name. Bank is on that bar. With the bank open, that bar lists the minted tokens and the hunt you are in.</li>" +
@@ -3840,7 +3858,7 @@ function paintGuide() {
     "<li>Reed's Hunt Hall is the timber building east of the lot. Click Reed, then the board. Every row takes tKAS, POCencept stable, or KUSDT stable. Promise is not Buy. The pack stays hidden until it pays.</li>" +
     "<li>The goal of a peer-to-peer chain is a settlement between two people, including while almost nobody takes the coin. That bill is a car, an SI service, a game purchase, or a rented service. The ceiling is a till a stranger can receive on. Proof of stake hands the next block to coins already held. Kaspa is proof of work. It sequences the coin now. Sequencing applications on that work is in process, and this square is not that product. <a href=\"https://github.com/STP-KAS/stable-staghunt-theory/blob/main/CEILING.md\" target=\"_blank\" rel=\"noopener\">The ceiling</a> is the longer note.</li>" +
     "<li>The best case is stable money you can spend anywhere. Kaspa is volatile. A stable is the other way to hold a spend. Without one of those, the coin has no point. Peer to peer is the payment. Five percent of this portfolio is crypto. A profit stays in crypto, in a stable, to hold or to spend, rather than cashed out to fiat. The use is to spend it, and to use it, fast, anywhere. Applications and the other utilities matter as much as the coin, and sometimes more. Kaspa needs both before it leaves the bubble. Proof of stake offers part of that spend. It does not offer what scalable proof of work offers. That is settled. This square is still the classroom.</li>" +
-    "<li>Mint is the building with the Mint sign. Walk in and the mint card is open. OLAF is a shielded dollar note. 100 units are 1.00. The old public supply is deleted. 25 tKAS, 50 tKAS, or Max shields a new note in this browser. The tKAS stays in the reserve as backing. There is no chain payout. The line on the card is supply on this square, not a KAS price. Mint, Trade, and About sit under that line. Trade offers one open name for another. Copy puts an address on the clipboard. Mint more, send, or open a new name. Only the address that opened a name can mint more of it. The card shows that address. KAS, tKAS, USDT, KUSDT, POC, POCencept, OLAF, and 1984 are reserved. Open names sit on the card. Click a name to see the addresses, the amounts, and the ledger lines. A name that has reached its cap is under Completed. It is a square-ledger token. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Type 0 in Cap for no cap. There is no maximum.</li>" +
+    "<li>Mint is the building with the Mint sign. Walk in and the mint card is open on Mint K Dollar. 5 tKAS, 20 tKAS, 50 tKAS, or Max locks already-held tKAS and invoices classroom K Dollar at the live quote. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. They do not mint dollars into a pool. Max leaves the miner fee. Name, Trade, and About sit under that line for open-name square-ledger tokens. Trade offers one open name for another. Copy puts an address on the clipboard. Mint more, send, or open a new name. Only the address that opened a name can mint more of it. The card shows that address. KAS, tKAS, USDT, KUSDT, POC, POCencept, OLAF, and 1984 are reserved. Open names sit on the card. Click a name to see the addresses, the amounts, and the ledger lines. A name that has reached its cap is under Completed. It is a square-ledger token. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Type 0 in Cap for no cap. There is no maximum.</li>" +
     "<li>Layer-Kaspa is on the side rail. Open a .kas name, or make one. The funded test wallet on this tab can inscribe more than one name. The first name is the default. domain/address on the balance bar changes it. This square keeps an index of names it inscribed or verified. The KNS testnet index is still the network record. No covenant is deployed. Visitors see the page. Only the owner can change it. The window has the title, a tagline, the welcome, a color, a link, and offers. A private note is separate. A short one is ciphertext in a Testnet-10 payload. A longer one stays encrypted on this desk. A pasted address uses the KNS app. This layer does not hide the path. It is not Tor.</li>" +
     "<li>Kachat is on the side rail. Paste the other kaspatest address and send a handshake. They accept it. Then you send messages. Each step is 0.01 POCencept. Messages only. The KaChat app on the chain is a different program.</li>" +
     "<li>Vault is on the side rail. It keeps a note on this square ledger and a rule for who may read it and when. The labels are a note, an NDA, an enterprise file, or other. A real secret does not belong here. This page checks the readers and the time. A covenant mark is a label. No covenant is deployed. Seal keeps the note and the rule.</li>" +
@@ -4300,7 +4318,21 @@ async function lock(rail) {
       showSteps(steps, steps.length, "Done.");
     } else {
       const txField = document.getElementById("lock-txid");
-      let txid = (txField && txField.value.trim()) || lockTxid;
+      let pasted = (txField && txField.value.trim()) || lockTxid;
+      const pay = shorlessPay(pasted);
+      if (pasted && !pay.kind) {
+        punch("shake");
+        hideSteps();
+        swapNote("Pay with a kaspatest: URI or a pasted txid. Never a seed.", "bad");
+        return;
+      }
+      if (pay.kind === "address") {
+        punch("shake");
+        hideSteps();
+        swapNote("That is a pay-to address. Paste the 64-hex txid after the send.", "bad");
+        return;
+      }
+      let txid = pay.kind === "txid" ? pay.value : "";
       let steps;
       if (!txid) {
         const who = walletWord();
@@ -5917,9 +5949,24 @@ function paintMint() {
     '<div class="mint-chart-well" id="mint-chart-slot"></div>' +
     "</div>" +
     '<div class="mint-views">' +
-    '<button type="button" data-mint-view="mint">Mint</button>' +
+    '<button type="button" data-mint-view="kdollar">K Dollar</button>' +
+    '<button type="button" data-mint-view="mint">Name</button>' +
     '<button type="button" data-mint-view="trade">Trade</button>' +
     '<button type="button" data-mint-view="about">About</button>' +
+    "</div>" +
+    '<div id="mint-pane-kdollar">' +
+    '<div class="dex-box"><div class="dex-box-top"><span>You lock</span><span id="mint-kdollar-have"></span></div>' +
+    '<div class="dex-row"><input id="mint-kdollar-amt" class="dex-amt" value="20" inputmode="decimal" autocomplete="off" placeholder="0">' +
+    '<span class="dex-token">tKAS</span></div></div>' +
+    '<p class="swap-preview" id="mint-kdollar-preview"></p>' +
+    '<div class="market-amounts mint-tkas">' +
+    '<button type="button" data-mint-tkas="5" data-mint-for="kdollar">5 tKAS</button>' +
+    '<button type="button" data-mint-tkas="20" data-mint-for="kdollar">20 tKAS</button>' +
+    '<button type="button" data-mint-tkas="50" data-mint-for="kdollar">50 tKAS</button>' +
+    '<button type="button" data-mint-tkas="max" data-mint-for="kdollar">Max</button>' +
+    "</div>" +
+    '<button type="button" id="mint-kdollar-go" class="dex-go">Mint K Dollar</button>' +
+    '<p class="fine">This locks already-held tKAS and invoices classroom K Dollar at the live quote. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. KVOT is a price vote, not a mint of dollars. <a href="https://github.com/STP-KAS/kas-vault-lab" target="_blank" rel="noopener">kas-vault-lab</a>.</p>' +
     "</div>" +
     '<div id="mint-pane-mint">' +
     '<div class="dex-tabs">' + tab("more", "Mint") + tab("send", "Send") + tab("new", "New") + "</div>" +
@@ -5942,7 +5989,7 @@ function paintMint() {
     '<button type="button" data-mint-tkas="max">Max</button>' +
     "</div>" +
     '<button type="button" id="mint-go" class="dex-go">Mint</button>' +
-    '<p class="fine">25 tKAS, 50 tKAS, or Max shields OLAF in this browser. Max spends the tKAS in this wallet and leaves the miner fee. A name you opened still mints that many units. Square ledger. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Any funded address can mint more of a name it opened. Type 0 in Cap for no cap.</p>' +
+    '<p class="fine">Open-name mint stays on this tab. 25 tKAS, 50 tKAS, or Max still mints that many units of a name you opened. Square ledger. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Any funded address can mint more of a name it opened. Type 0 in Cap for no cap. K Dollar is on the K Dollar tab.</p>' +
     "</div>" +
     '<div id="mint-pane-trade" hidden>' +
     '<div class="dex-box"><div class="dex-box-top"><span>You pay</span></div>' +
@@ -5977,6 +6024,11 @@ function paintMint() {
   if (capBox) capBox.oninput = syncCapNote;
   if (amountBox) amountBox.oninput = syncCapNote;
   document.getElementById("mint-go").onclick = saveMint;
+  const kgo = document.getElementById("mint-kdollar-go");
+  if (kgo) kgo.onclick = () => mintKdollarGo();
+  const kamt = document.getElementById("mint-kdollar-amt");
+  if (kamt) kamt.addEventListener("input", paintKdollarPreview);
+  paintKdollarPreview();
   const offer = document.getElementById("trade-offer");
   if (offer) offer.onclick = () => saveTrade("offer", "");
   const flip = document.getElementById("trade-flip");
@@ -6065,7 +6117,7 @@ let mintPoll = 0;
 let mintSeen = "";
 let offerSeen = "";
 let mintFocus = "";
-let mintView = "mint";
+let mintView = "kdollar";
 let mintBusy = false;
 
 function mintIsDone(row) {
@@ -6198,8 +6250,8 @@ function paintMintFace() {
 }
 
 function syncMintView() {
-  const view = mintView === "trade" || mintView === "about" ? mintView : "mint";
-  for (const name of ["mint", "trade", "about"]) {
+  const view = mintView === "trade" || mintView === "about" || mintView === "mint" ? mintView : "kdollar";
+  for (const name of ["kdollar", "mint", "trade", "about"]) {
     const el = document.getElementById("mint-pane-" + name);
     if (el) el.hidden = name !== view;
   }
@@ -6408,8 +6460,86 @@ function mintTkasSompi(kind) {
     if (have <= 0n) throw new Error("This wallet has no tKAS to mint with.");
     return have;
   }
-  if (kind !== "25" && kind !== "50") throw new Error("Pick 25 tKAS, 50 tKAS, or Max.");
+  if (kind !== "5" && kind !== "20" && kind !== "25" && kind !== "50") {
+    throw new Error("Pick 5, 20, 25, 50 tKAS, or Max.");
+  }
   return BigInt(kind) * 100_000_000n;
+}
+
+function paintKdollarPreview() {
+  const el = document.getElementById("mint-kdollar-preview");
+  const have = document.getElementById("mint-kdollar-have");
+  if (have) {
+    have.textContent = state.kasSompi == null ? "…" : formatTkas(state.kasSompi) + " tKAS";
+  }
+  if (!el) return;
+  let sompi;
+  try {
+    sompi = parseTkas(fieldValue("mint-kdollar-amt") || "0");
+  } catch (err) {
+    el.textContent = err.message;
+    return;
+  }
+  if (!state.oracle) {
+    el.textContent = formatTkas(sompi) + " tKAS. The live price is not in yet, so the invoice is not known.";
+    return;
+  }
+  const cents = centsForSompi(sompi, state.oracle);
+  const tag = formatCents(cents);
+  const price = "$" + Number(state.oracle).toFixed(4);
+  if (cents <= 0n) {
+    el.textContent = formatTkas(sompi) + " tKAS is below 0.01 at this price. Lock more tKAS.";
+    return;
+  }
+  el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. Not Kaspa Dollar. Not a stablecoin.";
+}
+
+async function mintKdollarGo() {
+  if (!requireId()) return;
+  if (mintBusy) return;
+  mintBusy = true;
+  try {
+    let sompi;
+    try {
+      sompi = parseTkas(fieldValue("mint-kdollar-amt") || "");
+    } catch (err) {
+      say(err.message, true);
+      return;
+    }
+    await mintKdollarSompi(sompi);
+  } finally {
+    mintBusy = false;
+  }
+}
+
+async function mintKdollarSompi(sompi) {
+  if (!requireId()) return;
+  if (state.id.kind !== "guest") {
+    say("Mint K Dollar on a funded test address. The bank swap is the same lock.", true);
+    return;
+  }
+  if (state.kasSompi != null && sompi > BigInt(state.kasSompi)) {
+    say("That is more tKAS than this wallet holds.", true);
+    return;
+  }
+  const shown = formatTkas(sompi) + " tKAS";
+  say("Locking " + shown + " into K Dollar…");
+  try {
+    const body = await post("/api/1984/guest/mint", {
+      token: state.id.token,
+      amount: formatTkas(sompi),
+    }, 90000);
+    if (!body || !body.ok) {
+      say((body && body.error) || "The lock did not land.", true);
+      return;
+    }
+    const got = body.cents == null || body.cents === "" ? "" : formatCents(body.cents);
+    say(got ? "Minted " + got + " K Dollar from " + shown + ". Redeem returns this lock." : "Locked " + shown + " into K Dollar.");
+    await refreshAccount(true);
+    if (state.mode === "mint") paintMint();
+  } catch (err) {
+    say((err && err.message) || "The lock did not land.", true);
+  }
 }
 
 /** The guest payer keeps rate × 250,000 sompi aside for the miner. Max leaves that in the wallet. */
@@ -6469,10 +6599,11 @@ async function mintWithTkas(kind, name) {
   mintBusy = true;
   try {
     const picked = String(name || mintChosenName() || "").trim();
-    const buyOlaf = !picked || picked.toUpperCase() === "OLAF";
+    const buyKdollar = picked.toLowerCase() === "kdollar" || picked.toLowerCase() === "k dollar";
+    const buyOlaf = picked.toUpperCase() === "OLAF";
     let sompi;
     try {
-      sompi = buyOlaf ? await olafSpendSompi(kind) : mintTkasSompi(kind);
+      sompi = buyKdollar || buyOlaf ? await olafSpendSompi(kind) : mintTkasSompi(kind);
     } catch (err) {
       say(err.message, true);
       return;
@@ -6481,8 +6612,19 @@ async function mintWithTkas(kind, name) {
       say("That is more tKAS than this wallet holds.", true);
       return;
     }
+    if (buyKdollar) {
+      const amt = document.getElementById("mint-kdollar-amt");
+      if (amt) amt.value = formatTkas(sompi);
+      paintKdollarPreview();
+      await mintKdollarSompi(sompi);
+      return;
+    }
     if (buyOlaf) {
       await buyOlafFromMint(sompi);
+      return;
+    }
+    if (!picked) {
+      say("Choose a name, or Mint K Dollar on the K Dollar tab.", true);
       return;
     }
     const box = document.getElementById("mint-name");
@@ -6574,7 +6716,7 @@ async function saveMint() {
   const option = picked ? picked.value : "new";
   const name = String(mintChosenName() || "").trim();
   if (!name) {
-    say("Choose a name. 25 tKAS, 50 tKAS, or Max shields OLAF.", true);
+    say("Choose a name. K Dollar is on the K Dollar tab.", true);
     return;
   }
   if (name.toUpperCase() === "OLAF") {
@@ -7416,7 +7558,7 @@ panel.addEventListener("click", (ev) => {
     }
     const view = ev.target.closest("[data-mint-view]");
     if (view) {
-      mintView = view.getAttribute("data-mint-view") || "mint";
+      mintView = view.getAttribute("data-mint-view") || "kdollar";
       syncMintView();
       return;
     }

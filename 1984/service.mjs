@@ -487,10 +487,10 @@ export function create1984Service(deps) {
         return { status: 200, body: out.result };
       });
     }
-    if (pathname === "/api/1984/guest/convert") {
+    if (pathname === "/api/1984/guest/mint" || pathname === "/api/1984/guest/convert") {
       const usd = await price();
       const sompi = parseTkas(body.amount);
-      body = { ...body, rail: classroomRail(body.rail) };
+      body = { ...body, rail: classroomRail(pathname === "/api/1984/guest/mint" ? "kdollar" : body.rail) };
       if (body.rail === "olaf") {
         const cents = centsForSompi(sompi, usd);
         if (cents <= 0n) throw new Error("That payment is too small at the live price to buy 0.01 OLAF.");

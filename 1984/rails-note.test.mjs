@@ -43,6 +43,7 @@ test("the rails note is short and points at the public note", () => {
   assert.match(RAILS_NOTE.lines[1], /kas-vault-lab/);
   assert.match(RAILS_NOTE.lines[2], /POCencept, KUSDT, and OLAF are off this classroom/);
   assert.match(RAILS_NOTE.lines[3], /KVOT/);
+  assert.match(RAILS_NOTE.lines[3], /Mint K Dollar/);
   assert.match(RAILS_NOTE.lines[4], /No perpetuals/);
   assert.match(RAILS_NOTE.lines[4], /TESLA/);
   assert.match(RAILS_NOTE.lines[5], /not company shares/);
