@@ -33,7 +33,7 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=217/);
+  assert.match(html, /1984\/client\.mjs\?v=218/);
 });
 
 test("the classroom pool stores tKAS and K Dollar beside the Shorless vault", () => {
@@ -52,10 +52,15 @@ test("the classroom pool stores tKAS and K Dollar beside the Shorless vault", ()
   assert.match(sliceFn(client, "runPoolTake"), /\/api\/1984\/guest\/pool\/take/);
   assert.match(sliceFn(client, "paintVault"), /The three things/);
   assert.match(sliceFn(client, "paintBank"), /bank-pool/);
-  assert.match(html, /Shorless DEX: vault and pool together/);
+  assert.match(html, /Shorless DEX: vault and DexCore together/);
   assert.match(service, /pathname === "\/api\/1984\/guest\/pool\/put"/);
   assert.match(service, /pathname === "\/api\/1984\/guest\/pool\/quote"/);
+  assert.match(service, /pathname === "\/api\/1984\/guest\/pool\/register"/);
+  assert.match(service, /pathname === "\/api\/1984\/guest\/pool\/move"/);
   assert.match(service, /quotePayForOut/);
+  assert.match(sliceFn(client, "paintPool"), /DexCore registers pairs/);
+  assert.match(sliceFn(client, "runPoolRegister"), /\/api\/1984\/guest\/pool\/register/);
+  assert.match(sliceFn(client, "runPoolMoveReserve"), /\/api\/1984\/guest\/pool\/move/);
 });
 
 test("a bank swap below 0.01 raises YOU PAY to the live-price floor", () => {

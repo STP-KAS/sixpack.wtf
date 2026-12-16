@@ -1,9 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeSwap, isqrt, mintedShares, publicDex, quoteBuy, quotePayForOut, quoteTake } from "./dex-pool.mjs";
+import {
+  AMM_PAIR,
+  describeSwap,
+  isqrt,
+  mintedShares,
+  publicDex,
+  quoteBuy,
+  quotePayForOut,
+  quoteRatioOut,
+  quoteRatioPay,
+  quoteTake,
+} from "./dex-pool.mjs";
 import {
   applyDexBuy,
+  applyDexMoveReserve,
+  applyDexPairPut,
+  applyDexPairSwap,
   applyDexPut,
+  applyDexRegister,
   applyDexTake,
   applyDexTransfer,
   applyFiatSwap,
@@ -223,4 +238,87 @@ test("the guest pool routes put both sides then buy K Dollar", async () => {
   assert.equal(fiat.status, 200, fiat.body && fiat.body.error);
   assert.equal(fiat.body.account.fiat, "100");
   assert.equal(fiat.body.instant, true);
+  const registered = await post("/api/1984/guest/pool/register", {
+    quote: "kas",
+    base: "fiat",
+    quoteAmt: "10",
+    baseAmt: "1.00",
+  });
+  assert.equal(registered.status, 200, registered.body && registered.body.error);
+  assert.equal(registered.body.pair.id, "kas-fiat");
+  assert.equal(registered.body.pair.kind, "ratio");
+  const funded = await post("/api/1984/guest/pool/pair-put", {
+    pair: "kas-fiat",
+    quoteAmt: "20",
+    baseAmt: "1.00",
+  });
+  assert.equal(funded.status, 200, funded.body && funded.body.error);
+  const ratioQuote = await svc.handle({
+    method: "GET",
+    pathname: "/api/1984/pool/quote",
+    query: new URLSearchParams("pair=kas-fiat&from=kas&to=fiat&want=0.50"),
+    body: {},
+    ip: "127.0.0.1",
+  });
+  assert.equal(ratioQuote.status, 200, ratioQuote.body && ratioQuote.body.error);
+  assert.equal(ratioQuote.body.paySompi, String(5n * SOMPI));
+  assert.equal(ratioQuote.body.receiveCents, "50");
+  const ratioBuy = await post("/api/1984/guest/pool/buy", {
+    pair: "kas-fiat",
+    from: "kas",
+    to: "fiat",
+    want: "0.50",
+  });
+  assert.equal(ratioBuy.status, 200, ratioBuy.body && ratioBuy.body.error);
+  assert.equal(ratioBuy.body.out, "50");
+  const moved = await post("/api/1984/guest/pool/move", {
+    from: "kas-fiat",
+    to: AMM_PAIR,
+    asset: "kas",
+    amount: "5",
+  });
+  assert.equal(moved.status, 200, moved.body && moved.body.error);
+  assert.ok(moved.body.from);
+  assert.ok(moved.body.to);
+});
+
+test("Sutton DexPair ratio is whole-lot exact and partial fills still meet the want", () => {
+  const num = 10n * SOMPI;
+  const den = 100n;
+  assert.equal(quoteRatioOut(50n * SOMPI, num, den), 500n);
+  assert.equal(quoteRatioPay(500n, num, den), 50n * SOMPI);
+  assert.equal(quoteRatioOut(10n * SOMPI, num, den), 100n);
+  let state = applyPractice(freshState(), { address: A }, NOW).state;
+  state = applyFiatSwap(state, { address: A, from: "poc", to: "fiat", cents: 1000n }, NOW).state;
+  const registered = applyDexRegister(state, { address: A, quote: "kas", base: "fiat", num, den }, NOW);
+  assert.equal(registered.result.pair.id, "kas-fiat");
+  state = registered.state;
+  state = applyDexPairPut(
+    state,
+    { address: A, pair: "kas-fiat", payment: pay(100n * SOMPI, 3), storedSompi: 0n, baseAmt: 1000n, prepaidBase: 1000n },
+    NOW
+  ).state;
+  const quote = describeSwap({
+    dex: publicDex(state, A),
+    pair: "kas-fiat",
+    from: "kas",
+    to: "fiat",
+    wantCents: 500n,
+  });
+  assert.equal(quote.paySompi, String(50n * SOMPI));
+  assert.equal(quote.receiveCents, "500");
+  const swapped = applyDexPairSwap(
+    state,
+    { address: A, pair: "kas-fiat", from: "kas", to: "fiat", wantBase: 500n, payment: pay(50n * SOMPI, 4) },
+    NOW
+  );
+  assert.equal(swapped.result.out, "500");
+  state = swapped.state;
+  const moved = applyDexMoveReserve(
+    state,
+    { address: A, from: "kas-fiat", to: AMM_PAIR, asset: "kas", amount: 10n * SOMPI },
+    NOW
+  );
+  assert.equal(moved.result.from.id, "kas-fiat");
+  assert.equal(BigInt(moved.result.dex.sompi), 10n * SOMPI);
 });

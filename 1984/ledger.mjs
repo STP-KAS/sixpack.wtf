@@ -57,7 +57,22 @@ import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
 import { SHOPS, huntById, itemBySku, shopById } from "./world.mjs";
-import { mintedShares, publicDex, quoteBuy, quoteTake, readDex, sideOf } from "./dex-pool.mjs";
+import {
+  AMM_PAIR,
+  emptyCore,
+  getPair,
+  mintedShares,
+  publicDex,
+  quoteBuy,
+  quoteRatioOut,
+  quoteRatioPay,
+  quoteTake,
+  readCore,
+  readDex,
+  registerPair,
+  registryAuthorizesAsset,
+  sideOf,
+} from "./dex-pool.mjs";
 
 export { publicDex } from "./dex-pool.mjs";
 
@@ -1851,8 +1866,49 @@ function ensureDex(state) {
     cents: dex.cents,
     shares: dex.shares,
     holders: { ...dex.holders },
+    core: dex.core || emptyCore(),
   };
   return state.dex;
+}
+
+function bumpPair(dex, id, field) {
+  const pair = dex.core && dex.core.pairs && dex.core.pairs[id];
+  if (!pair) return;
+  pair[field] = String(BigInt(pair[field] || 0) + 1n);
+}
+
+function pairReserve(pair, side) {
+  const s = sideOf(side);
+  if (s === pair.quote) return BigInt(pair.quoteAmt || 0);
+  if (s === pair.base) return BigInt(pair.baseAmt || 0);
+  throw new Error("That asset is not in this pair.");
+}
+
+function setPairReserve(pair, side, amount) {
+  const s = sideOf(side);
+  if (s === pair.quote) pair.quoteAmt = String(amount);
+  else if (s === pair.base) pair.baseAmt = String(amount);
+  else throw new Error("That asset is not in this pair.");
+}
+
+function takeSide(account, side, amount, prepaid) {
+  if (amount <= 0n) return;
+  if (side === "kas") takePoolKas(account, amount);
+  else if (side === "fiat") {
+    const have = bi(account.fiat);
+    if (have < amount) throw new Error("Not enough classroom euro.");
+    account.fiat = String(have - amount);
+  } else {
+    const due = amount - bi(prepaid);
+    if (due > 0n) takeToken(account, "poc", due);
+  }
+}
+
+function creditSide(account, side, amount) {
+  if (amount <= 0n) return;
+  if (side === "kas") addPoolKas(account, amount);
+  else if (side === "fiat") account.fiat = String(bi(account.fiat) + amount);
+  else creditToken(account, "poc", amount);
 }
 
 function setHolder(dex, address, shares) {
@@ -1954,6 +2010,7 @@ export function applyDexBuy(state, input, now) {
     creditToken(account, "poc", out);
     dex.sompi = String(x + dx);
     dex.cents = String(y - out);
+    bumpPair(dex, AMM_PAIR, "swaps");
     rail = "poc";
     const receipt = pushReceipt(next, account, {
       at: now,
@@ -1980,6 +2037,7 @@ export function applyDexBuy(state, input, now) {
     addPoolKas(account, out);
     dex.cents = String(y + centsIn);
     dex.sompi = String(x - out);
+    bumpPair(dex, AMM_PAIR, "swaps");
     const receipt = pushReceipt(next, account, {
       at: now,
       kind: "dex-buy",
@@ -1994,6 +2052,218 @@ export function applyDexBuy(state, input, now) {
     };
   }
   throw new Error("The pool buys tKAS or K Dollar. Pick one side against the other.");
+}
+
+export function applyDexRegister(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const out = registerPair(dex, input);
+  dex.core = out.core;
+  const pair = out.pair;
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-register",
+    rail: pair.quote,
+    cents: 0n,
+    sompi: 0n,
+    note: "Registered DexPair " + pair.id + " at ratio " + pair.num + "/" + pair.den + ". Classroom analog of Sutton DexCore.register_pair. Label C. Not on-chain.",
+  });
+  return {
+    state: next,
+    result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), pair },
+  };
+}
+
+export function applyDexPairPut(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const pair = getPair(dex, input.pair);
+  if (pair.kind === "amm") throw new Error("Put tKAS and K Dollar into the AMM pair with the ordinary put.");
+  const live = dex.core.pairs[pair.id];
+  let dQuote = bi(input.quoteAmt);
+  let dBase = bi(input.baseAmt);
+  const paid = input.payment ? bi(input.payment.paid) : 0n;
+  const stored = bi(input.storedSompi);
+  if (live.quote === "kas") dQuote = paid + stored + dQuote;
+  else if (live.base === "kas") dBase = paid + stored + dBase;
+  if (dQuote <= 0n && dBase <= 0n) throw new Error("Put quote, base, or both into this pair.");
+  if (paid > 0n) {
+    const txid = input.payment && input.payment.txid;
+    if (!txid) throw new Error("Putting tKAS needs an accepted Testnet-10 transaction.");
+    const seen = next.txids && next.txids[txid];
+    if (seen) throw new Error("That transaction was already used.");
+    next.txids[txid] = { address, kind: "dex-pair-put", receiptId: "" };
+  }
+  if (live.quote === "kas") {
+    if (stored > 0n) takePoolKas(account, stored);
+    takeSide(account, live.base, dBase, input.prepaidBase);
+  } else if (live.base === "kas") {
+    if (stored > 0n) takePoolKas(account, stored);
+    takeSide(account, live.quote, dQuote, input.prepaidQuote);
+  } else {
+    takeSide(account, live.quote, dQuote, input.prepaidQuote);
+    takeSide(account, live.base, dBase, input.prepaidBase);
+  }
+  live.quoteAmt = String(bi(live.quoteAmt) + dQuote);
+  live.baseAmt = String(bi(live.baseAmt) + dBase);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-pair-put",
+    rail: live.quote,
+    cents: live.quote === "kas" ? dBase : dQuote,
+    sompi: live.quote === "kas" ? dQuote : live.base === "kas" ? dBase : 0n,
+    note: "Funded DexPair " + live.id + ". Classroom analog of transferring assets to the pair. Not Kaspa Dollar.",
+  });
+  if (paid > 0n) next.txids[input.payment.txid].receiptId = receipt.id;
+  return {
+    state: next,
+    result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), pair: live },
+  };
+}
+
+export function applyDexPairSwap(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const pair = getPair(dex, input.pair);
+  if (pair.kind === "amm") throw new Error("Swap the AMM pair with the ordinary buy.");
+  const live = dex.core.pairs[pair.id];
+  const from = sideOf(input.from || live.quote);
+  const to = sideOf(input.to || live.base);
+  if ((from !== live.quote || to !== live.base) && (from !== live.base || to !== live.quote)) {
+    throw new Error("This pair swaps " + live.quote + " and " + live.base + ".");
+  }
+  const payingQuote = from === live.quote;
+  const num = bi(live.num);
+  const den = bi(live.den);
+  let payN = payingQuote ? bi(input.quoteAmt) : bi(input.baseAmt);
+  let wantN = payingQuote ? bi(input.wantBase) : bi(input.wantQuote);
+  const paid = input.payment ? bi(input.payment.paid) : 0n;
+  const stored = bi(input.storedSompi);
+  if (from === "kas") {
+    const dx = paid + stored;
+    if (wantN > 0n) {
+      payN = payingQuote ? quoteRatioPay(wantN, num, den) : quoteRatioPay(wantN, den, num);
+      if (dx !== payN) throw new Error("That tKAS payment does not match the quote.");
+    } else {
+      payN = dx;
+      if (payN <= 0n) throw new Error("Type an amount above zero.");
+      wantN = payingQuote ? quoteRatioOut(payN, num, den) : quoteRatioOut(payN, den, num);
+    }
+  } else if (wantN > 0n) {
+    payN = payingQuote ? quoteRatioPay(wantN, num, den) : quoteRatioPay(wantN, den, num);
+  } else if (payN > 0n) {
+    wantN = payingQuote ? quoteRatioOut(payN, num, den) : quoteRatioOut(payN, den, num);
+  } else {
+    throw new Error("Type an amount above zero.");
+  }
+  const reserveOut = pairReserve(live, to);
+  if (wantN > reserveOut) throw new Error("The pair cannot fill that amount.");
+  if (from === "kas") {
+    if (paid > 0n) {
+      const txid = input.payment && input.payment.txid;
+      if (!txid) throw new Error("Paying tKAS needs an accepted Testnet-10 transaction.");
+      const seen = next.txids && next.txids[txid];
+      if (seen) throw new Error("That transaction was already used.");
+      next.txids[txid] = { address, kind: "dex-pair-swap", receiptId: "" };
+    }
+    if (stored > 0n) takePoolKas(account, stored);
+  } else {
+    takeSide(account, from, payN, input.prepaid);
+  }
+  creditSide(account, to, wantN);
+  setPairReserve(live, from, pairReserve(live, from) + payN);
+  setPairReserve(live, to, reserveOut - wantN);
+  live.swaps = String(bi(live.swaps) + 1n);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-pair-swap",
+    rail: to,
+    cents: to === "kas" ? payN : wantN,
+    sompi: from === "kas" ? payN : to === "kas" ? wantN : 0n,
+    note: "Swapped DexPair " + live.id + ". Classroom analog of Sutton DexPair.swap with a partial fill. Label C. Not on-chain. Not Kaspa Dollar.",
+  });
+  if (paid > 0n) next.txids[input.payment.txid].receiptId = receipt.id;
+  return {
+    state: next,
+    result: {
+      ok: true,
+      receipt,
+      account: publicAccount(next, address),
+      dex: publicDex(next, address),
+      pair: live,
+      out: String(wantN),
+      pay: String(payN),
+    },
+  };
+}
+
+export function applyDexMoveReserve(state, input, now) {
+  const address = assertTestnet(input.address);
+  const next = clone(state);
+  const account = ensure(next, address);
+  const dex = ensureDex(next);
+  const fromId = String(input.from || "");
+  const toId = String(input.to || "");
+  if (!fromId || !toId || fromId === toId) throw new Error("Move a reserve from one registered pair to another.");
+  const asset = sideOf(input.asset);
+  const amount = bi(input.amount);
+  if (amount <= 0n) throw new Error("Type an amount above zero.");
+  if (!registryAuthorizesAsset(dex, fromId, asset) || !registryAuthorizesAsset(dex, toId, asset)) {
+    throw new Error("DexCore does not list that asset on both pairs.");
+  }
+  const source = getPair(dex, fromId);
+  const target = getPair(dex, toId);
+  const liveFrom = dex.core.pairs[source.id];
+  const liveTo = dex.core.pairs[target.id];
+  function takeFromPair(pair, side, n) {
+    if (pair.kind === "amm") {
+      if (side === "kas") {
+        const have = bi(dex.sompi);
+        if (have < n) throw new Error("The AMM pair does not hold that much tKAS.");
+        dex.sompi = String(have - n);
+      } else if (side === "poc") {
+        const have = bi(dex.cents);
+        if (have < n) throw new Error("The AMM pair does not hold that much K Dollar.");
+        dex.cents = String(have - n);
+      } else {
+        throw new Error("The AMM pair holds tKAS and K Dollar.");
+      }
+      return;
+    }
+    const have = pairReserve(pair, side);
+    if (have < n) throw new Error("That pair does not hold that much.");
+    setPairReserve(pair, side, have - n);
+  }
+  function addToPair(pair, side, n) {
+    if (pair.kind === "amm") {
+      if (side === "kas") dex.sompi = String(bi(dex.sompi) + n);
+      else if (side === "poc") dex.cents = String(bi(dex.cents) + n);
+      else throw new Error("The AMM pair holds tKAS and K Dollar.");
+      return;
+    }
+    setPairReserve(pair, side, pairReserve(pair, side) + n);
+  }
+  takeFromPair(liveFrom, asset, amount);
+  addToPair(liveTo, asset, amount);
+  liveFrom.reserveMoves = String(bi(liveFrom.reserveMoves) + 1n);
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-move-reserve",
+    rail: asset,
+    cents: asset === "kas" ? 0n : amount,
+    sompi: asset === "kas" ? amount : 0n,
+    note: "Moved " + asset + " reserve from " + fromId + " to " + toId + ". Classroom analog of Sutton DexPair.move_reserve. Core only witnessed the registry. Label C.",
+  });
+  return {
+    state: next,
+    result: { ok: true, receipt, account: publicAccount(next, address), dex: publicDex(next, address), from: liveFrom, to: liveTo },
+  };
 }
 
 export function applyDexTransfer(state, input, now) {

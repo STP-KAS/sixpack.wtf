@@ -54,9 +54,13 @@ import {
   applyDexBuy,
   applyDexTransfer,
   applyDexTake,
+  applyDexRegister,
+  applyDexPairPut,
+  applyDexPairSwap,
+  applyDexMoveReserve,
   applyFiatSwap,
 } from "./ledger.mjs";
-import { describeSwap, quotePayForOut, readDex, sideOf } from "./dex-pool.mjs";
+import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, sideOf } from "./dex-pool.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
 import {
@@ -672,6 +676,15 @@ export function create1984Service(deps) {
     }
     if (pathname === "/api/1984/guest/pool/quote") {
       return await quotePool(body);
+    }
+    if (pathname === "/api/1984/guest/pool/register") {
+      return await registerPool(address, body);
+    }
+    if (pathname === "/api/1984/guest/pool/pair-put") {
+      return await putPair(address, body, true);
+    }
+    if (pathname === "/api/1984/guest/pool/move") {
+      return await movePoolReserve(address, body);
     }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
@@ -1357,6 +1370,7 @@ export function create1984Service(deps) {
     }
     const quote = describeSwap({
       dex: readDex(state),
+      pair: body && body.pair,
       from,
       to,
       paySompi,
@@ -1366,6 +1380,90 @@ export function create1984Service(deps) {
       oracle: usd,
     });
     return { status: 200, body: { ok: true, ...quote } };
+  }
+
+  function nativeAmount(side, raw) {
+    if (!raw) return 0n;
+    return sideOf(side) === "kas" ? parseTkas(raw) : parseDollars(raw);
+  }
+
+  async function registerPool(address, body) {
+    if (body && body.token) await guestApi().sessionKey({ token: body.token, address });
+    const quote = sideOf(body.quote);
+    const base = sideOf(body.base);
+    const num = nativeAmount(quote, body.quoteAmt || body.num);
+    const den = nativeAmount(base, body.baseAmt || body.den);
+    return queue(async () => {
+      const out = applyDexRegister(state, { address, quote, base, num, den, id: body.id }, deps.now());
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function putPair(address, body, guest) {
+    const guests = guest ? guestApi() : deps.guests;
+    if (guest) await guests.sessionKey({ token: body.token, address });
+    const pair = getPair(readDex(state), body.pair);
+    const quoteAmt = nativeAmount(pair.quote, body.quoteAmt || body.quote);
+    const baseAmt = nativeAmount(pair.base, body.baseAmt || body.base);
+    let kasNeed = 0n;
+    if (pair.quote === "kas") kasNeed = quoteAmt;
+    else if (pair.base === "kas") kasNeed = baseAmt;
+    const split = storedThenPay(address, kasNeed);
+    let payment = null;
+    if (split.pay > 0n) {
+      if (!guest || !guests || typeof guests.pay !== "function") {
+        throw new Error("Putting tKAS needs a funded test tab.");
+      }
+      const paid = await guests.pay({ token: body.token, address, sompi: split.pay });
+      payment = await waitPayment(address, paid.txid, split.pay);
+    }
+    let prepaidQuote = 0n;
+    let prepaidBase = 0n;
+    if (pair.quote === "poc") {
+      const settled = await settleClassroomCents(address, body, quoteAmt);
+      prepaidQuote = settled && settled.prepaidCents;
+    }
+    if (pair.base === "poc") {
+      const settled = await settleClassroomCents(address, body, baseAmt);
+      prepaidBase = settled && settled.prepaidCents;
+    }
+    return queue(async () => {
+      const out = applyDexPairPut(
+        state,
+        {
+          address,
+          pair: pair.id,
+          quoteAmt: pair.quote === "kas" ? 0n : quoteAmt,
+          baseAmt: pair.base === "kas" ? 0n : baseAmt,
+          payment,
+          storedSompi: split.stored,
+          prepaidQuote,
+          prepaidBase,
+        },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
+  }
+
+  async function movePoolReserve(address, body) {
+    if (body && body.token) await guestApi().sessionKey({ token: body.token, address });
+    const asset = sideOf(body.asset);
+    const amount = nativeAmount(asset, body.amount);
+    return queue(async () => {
+      const out = applyDexMoveReserve(
+        state,
+        { address, from: body.from, to: body.to, asset, amount },
+        deps.now()
+      );
+      state = out.state;
+      deps.save(state);
+      return { status: 200, body: out.result };
+    });
   }
 
   async function buyPool(address, body, guest) {
@@ -1378,10 +1476,62 @@ export function create1984Service(deps) {
     const from = sideOf(body.from || "kas");
     const to = sideOf(body.to || "poc");
     const wantRaw = String(body.want || "").trim();
+    const pairId = String(body.pair || AMM_PAIR).trim() || AMM_PAIR;
     let usd = null;
     try {
       usd = await price();
     } catch (_) {}
+
+    if (pairId !== AMM_PAIR) {
+      const pair = getPair(readDex(state), pairId);
+      if (pair.kind === "ratio") {
+        const quote = describeSwap({
+          dex: readDex(state),
+          pair: pair.id,
+          from,
+          to,
+          paySompi: from === "kas" ? optionalTkas(body.kas || body.amount) : 0n,
+          payCents: from === "kas" ? 0n : optionalCents({ ...body, from: from === "fiat" ? "poc" : from }),
+          wantSompi: wantRaw && to === "kas" ? parseTkas(wantRaw) : 0n,
+          wantCents: wantRaw && to !== "kas" ? parseDollars(wantRaw) : 0n,
+          oracle: usd,
+        });
+        const payN = from === "kas" ? BigInt(quote.paySompi) : BigInt(quote.payCents);
+        const split = from === "kas" ? storedThenPay(address, payN) : { stored: 0n, pay: 0n };
+        let payment = null;
+        if (split.pay > 0n) {
+          if (!guest || !guests || typeof guests.pay !== "function") {
+            throw new Error("Paying tKAS needs a funded test tab.");
+          }
+          const paid = await guests.pay({ token: body.token, address, sompi: split.pay });
+          payment = await waitPayment(address, paid.txid, split.pay);
+        }
+        let settled = null;
+        if (from === "poc") settled = await settleClassroomCents(address, body, payN);
+        return queue(async () => {
+          const out = applyDexPairSwap(
+            state,
+            {
+              address,
+              pair: pair.id,
+              from,
+              to,
+              quoteAmt: from === pair.quote && from !== "kas" ? payN : 0n,
+              baseAmt: from === pair.base && from !== "kas" ? payN : 0n,
+              wantBase: to === pair.base ? (to === "kas" ? BigInt(quote.receiveSompi) : BigInt(quote.receiveCents)) : 0n,
+              wantQuote: to === pair.quote ? (to === "kas" ? BigInt(quote.receiveSompi) : BigInt(quote.receiveCents)) : 0n,
+              payment,
+              storedSompi: split.stored,
+              prepaid: settled && settled.prepaidCents,
+            },
+            deps.now()
+          );
+          state = out.state;
+          deps.save(state);
+          return { status: 200, body: { ...out.result, quote } };
+        });
+      }
+    }
 
     if ((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc")) {
       let cents = optionalCents({ ...body, from: "poc" });
@@ -1761,6 +1911,7 @@ export function create1984Service(deps) {
             kas: query.get("kas") || query.get("amount"),
             dollar: query.get("dollar"),
             want: query.get("want"),
+            pair: query.get("pair"),
           });
         }
         if (method === "GET" && pathname === "/api/1984/hunts") {
@@ -2159,6 +2310,15 @@ export function create1984Service(deps) {
         }
         if (pathname === "/api/1984/pool/take") {
           return await takePool(address, body);
+        }
+        if (pathname === "/api/1984/pool/register") {
+          return await registerPool(address, body);
+        }
+        if (pathname === "/api/1984/pool/pair-put") {
+          return await putPair(address, body, !!body.token);
+        }
+        if (pathname === "/api/1984/pool/move") {
+          return await movePoolReserve(address, body);
         }
         if (pathname === "/api/1984/exchange") {
           const cents = parseDollars(body.amount);

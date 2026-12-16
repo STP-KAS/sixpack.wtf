@@ -13,7 +13,10 @@ import {
 } from "./money.mjs";
 
 export const DEX_NOTE =
-  "Shorless DEX. Vault and pool together. tKAS and classroom K Dollar sit in one constant-product book. Classroom euro is 1:1 with K Dollar on this till, near instant. Every swap shows exact YOU PAY and YOU RECEIVE. Not a market. Not Kaspa Dollar. There is no real dollar.";
+  "Shorless DEX. Vault and DexCore together. The AMM pair is tKAS against classroom K Dollar. Registered ratio pairs follow Sutton's Argent DexPair draft (whole-lot ratio, with partial fills). Swaps do not touch Core. Move reserve checks the registry. Classroom euro is 1:1 with K Dollar, near instant. Every swap shows exact YOU PAY and YOU RECEIVE. Label C. Not on-chain Argent. Not a market. Not Kaspa Dollar. There is no real dollar.";
+
+export const AMM_PAIR = "kas-poc";
+export const MAX_PAIRS = 8;
 
 export const CHAIN_FEE_NOTE =
   "Miner fee is extra tKAS at 87 times the Testnet-10 rate when this tab sends tKAS. Stored tKAS, classroom K Dollar, and classroom euro have no chain fee.";
@@ -33,8 +36,137 @@ export function sideName(id) {
   if (s === "fiat") return "EUR classroom";
   return s;
 }
+export function emptyPair(id, quote, base, kind, num, den) {
+  return {
+    id,
+    quote: sideOf(quote),
+    base: sideOf(base),
+    kind: kind === "amm" ? "amm" : "ratio",
+    num: String(num || 0),
+    den: String(den || 0),
+    quoteAmt: "0",
+    baseAmt: "0",
+    swaps: "0",
+    reserveMoves: "0",
+  };
+}
+
+export function emptyCore() {
+  return { pairs: { [AMM_PAIR]: emptyPair(AMM_PAIR, "kas", "poc", "amm", 0, 0) } };
+}
+
 export function emptyDex() {
-  return { sompi: "0", cents: "0", shares: "0", holders: {} };
+  return { sompi: "0", cents: "0", shares: "0", holders: {}, core: emptyCore() };
+}
+
+export function pairKey(quote, base) {
+  return sideOf(quote) + "-" + sideOf(base);
+}
+
+export function gcd(a, b) {
+  let x = BigInt(a < 0n ? -a : a);
+  let y = BigInt(b < 0n ? -b : b);
+  while (y) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x === 0n ? 1n : x;
+}
+
+function ingestPair(core, id, p) {
+  if (!p || typeof p !== "object") return;
+  const quote = sideOf(p.quote);
+  const base = sideOf(p.base);
+  if (!["kas", "poc", "fiat"].includes(quote) || !["kas", "poc", "fiat"].includes(base) || quote === base) return;
+  core.pairs[String(p.id || id)] = {
+    id: String(p.id || id),
+    quote,
+    base,
+    kind: p.kind === "amm" ? "amm" : "ratio",
+    num: String(p.num || "0"),
+    den: String(p.den || "0"),
+    quoteAmt: String(p.quoteAmt || "0"),
+    baseAmt: String(p.baseAmt || "0"),
+    swaps: String(p.swaps || "0"),
+    reserveMoves: String(p.reserveMoves || "0"),
+  };
+}
+
+export function readCore(dex) {
+  const core = emptyCore();
+  const raw = dex && dex.core;
+  if (raw && typeof raw === "object" && raw.pairs && typeof raw.pairs === "object" && !Array.isArray(raw.pairs)) {
+    for (const id of Object.keys(raw.pairs)) ingestPair(core, id, raw.pairs[id]);
+  }
+  if (dex && Array.isArray(dex.pairs)) {
+    for (const p of dex.pairs) ingestPair(core, p && p.id, p);
+  }
+  if (!core.pairs[AMM_PAIR]) core.pairs[AMM_PAIR] = emptyPair(AMM_PAIR, "kas", "poc", "amm", 0, 0);
+  return core;
+}
+
+export function listPairs(dex) {
+  return Object.values(readCore(dex).pairs);
+}
+
+export function getPair(dex, id) {
+  const key = String(id || AMM_PAIR).trim() || AMM_PAIR;
+  const pair = readCore(dex).pairs[key];
+  if (!pair) throw new Error("That pair is not registered.");
+  return pair;
+}
+
+export function registryAuthorizesAsset(dex, pairId, asset) {
+  const pair = readCore(dex).pairs[String(pairId || "")];
+  if (!pair) return false;
+  const a = sideOf(asset);
+  return pair.quote === a || pair.base === a;
+}
+
+export function registerPair(dex, input) {
+  const quote = sideOf(input.quote);
+  const base = sideOf(input.base);
+  if (!["kas", "poc", "fiat"].includes(quote) || !["kas", "poc", "fiat"].includes(base) || quote === base) {
+    throw new Error("Register a pair of tKAS, K Dollar, or classroom euro.");
+  }
+  const id = String(input.id || pairKey(quote, base));
+  const core = readCore(dex);
+  if (core.pairs[id]) throw new Error("That pair is already registered.");
+  if (Object.keys(core.pairs).length >= MAX_PAIRS) throw new Error("DexCore already holds " + MAX_PAIRS + " pairs.");
+  let num = BigInt(input.num || 0);
+  let den = BigInt(input.den || 0);
+  if (num <= 0n || den <= 0n) throw new Error("Type a ratio above zero. One base unit costs quote/base native units.");
+  const g = gcd(num, den);
+  num /= g;
+  den /= g;
+  core.pairs[id] = emptyPair(id, quote, base, "ratio", num, den);
+  return { core, pair: core.pairs[id] };
+}
+
+/** Sutton DexPair: quote_payment * den == base * num on a whole lot. Partial fill: out = pay * den / num. */
+export function quoteRatioOut(payIn, num, den) {
+  const pay = BigInt(payIn || 0);
+  const n = BigInt(num || 0);
+  const d = BigInt(den || 0);
+  if (pay <= 0n) throw new Error("Type an amount above zero.");
+  if (n <= 0n || d <= 0n) throw new Error("This pair has no ratio yet.");
+  const out = (pay * d) / n;
+  if (out <= 0n) throw new Error("That amount is too small for this pair.");
+  return out;
+}
+
+/** Reverse. pay = ceil(want * num / den) so quoteRatioOut >= want. */
+export function quoteRatioPay(wantOut, num, den) {
+  const want = BigInt(wantOut || 0);
+  const n = BigInt(num || 0);
+  const d = BigInt(den || 0);
+  if (want <= 0n) throw new Error("Type an amount above zero.");
+  if (n <= 0n || d <= 0n) throw new Error("This pair has no ratio yet.");
+  const pay = (want * n + d - 1n) / d;
+  if (pay <= 0n) throw new Error("That amount is too small for this pair.");
+  if (quoteRatioOut(pay, n, d) < want) throw new Error("The pair cannot fill that amount.");
+  return pay;
 }
 
 export function readDex(state) {
@@ -51,6 +183,7 @@ export function readDex(state) {
     cents: String(raw.cents || "0"),
     shares: String(raw.shares || "0"),
     holders: clean,
+    core: readCore(raw),
   };
 }
 
@@ -180,8 +313,67 @@ function packQuote({ from, to, paySompi, payCents, receiveSompi, receiveCents, o
   };
 }
 
+function nativeIn(side, sompi, cents) {
+  return side === "kas" ? BigInt(sompi || 0) : BigInt(cents || 0);
+}
+
+function splitNative(side, amount) {
+  if (side === "kas") return { sompi: BigInt(amount || 0), cents: 0n };
+  return { sompi: 0n, cents: BigInt(amount || 0) };
+}
+
+function describeRatioSwap(input, pair) {
+  const from = sideOf(input.from || pair.quote);
+  const to = sideOf(input.to || pair.base);
+  if (from === to) throw new Error("Pick two different sides.");
+  if ((from !== pair.quote || to !== pair.base) && (from !== pair.base || to !== pair.quote)) {
+    throw new Error("This pair swaps " + sideName(pair.quote) + " and " + sideName(pair.base) + ".");
+  }
+  const paySompi = BigInt(input.paySompi || 0);
+  const payCents = BigInt(input.payCents || 0);
+  const wantSompi = BigInt(input.wantSompi || 0);
+  const wantCents = BigInt(input.wantCents || 0);
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const payingQuote = from === pair.quote;
+  const num = BigInt(pair.num);
+  const den = BigInt(pair.den);
+  const reserveOut = BigInt(payingQuote ? pair.baseAmt : pair.quoteAmt);
+  let payN = nativeIn(from, paySompi, payCents);
+  let wantN = nativeIn(to, wantSompi, wantCents);
+  if (wantN > 0n) {
+    payN = payingQuote ? quoteRatioPay(wantN, num, den) : quoteRatioPay(wantN, den, num);
+  } else if (payN > 0n) {
+    wantN = payingQuote ? quoteRatioOut(payN, num, den) : quoteRatioOut(payN, den, num);
+  } else {
+    throw new Error("Type an amount above zero.");
+  }
+  if (wantN > reserveOut) throw new Error("The pair cannot fill that amount.");
+  const pay = splitNative(from, payN);
+  const get = splitNative(to, wantN);
+  const packed = packQuote({
+    from,
+    to,
+    paySompi: pay.sompi,
+    payCents: pay.cents,
+    receiveSompi: get.sompi,
+    receiveCents: get.cents,
+    oracle,
+    instant: from !== "kas",
+  });
+  packed.pair = pair.id;
+  packed.kind = "ratio";
+  packed.lines.unshift("PAIR " + pair.id + " ratio " + pair.num + "/" + pair.den + " (Sutton DexPair analog, partial fill).");
+  return packed;
+}
+
 /** Exact YOU PAY / YOU RECEIVE for tKAS, K Dollar, and classroom euro. */
 export function describeSwap(input) {
+  const dex = input.dex || {};
+  const pairId = String(input.pair || AMM_PAIR).trim() || AMM_PAIR;
+  if (pairId !== AMM_PAIR) {
+    const pair = getPair(dex, pairId);
+    if (pair.kind === "ratio") return describeRatioSwap(input, pair);
+  }
   const from = sideOf(input.from || "kas");
   const to = sideOf(input.to || "poc");
   if (from === to) throw new Error("Pick two different sides.");
@@ -193,7 +385,6 @@ export function describeSwap(input) {
   const wantSompi = BigInt(input.wantSompi || 0);
   const wantCents = BigInt(input.wantCents || 0);
   const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
-  const dex = input.dex || {};
 
   if ((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc")) {
     const cents = wantCents > 0n ? wantCents : payCents;
@@ -269,6 +460,20 @@ export function publicDex(state, address) {
   const dex = readDex(state);
   const key = address ? String(address).toLowerCase() : "";
   const mine = key && dex.holders[key] ? String(dex.holders[key]) : "0";
+  const pairs = listPairs(dex).map((pair) => ({
+    id: pair.id,
+    quote: pair.quote,
+    base: pair.base,
+    kind: pair.kind,
+    num: pair.num,
+    den: pair.den,
+    quoteAmt: pair.kind === "amm" ? dex.sompi : pair.quoteAmt,
+    baseAmt: pair.kind === "amm" ? dex.cents : pair.baseAmt,
+    swaps: pair.swaps,
+    reserveMoves: pair.reserveMoves,
+    quoteName: sideName(pair.quote),
+    baseName: sideName(pair.base),
+  }));
   return {
     note: DEX_NOTE,
     sompi: dex.sompi,
@@ -276,5 +481,7 @@ export function publicDex(state, address) {
     shares: dex.shares,
     mine,
     holders: Object.keys(dex.holders).length,
+    pair: AMM_PAIR,
+    pairs,
   };
 }

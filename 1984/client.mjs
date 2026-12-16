@@ -18,7 +18,7 @@ import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
 import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=19";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
-import { describeSwap, sideOf, sideName } from "./dex-pool.mjs?v=2";
+import { AMM_PAIR, describeSwap, sideOf, sideName } from "./dex-pool.mjs?v=3";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -5552,6 +5552,17 @@ let poolToDraft = "";
 let poolShareDraft = "";
 let poolKind = "shares";
 let poolBusy = false;
+let poolPairId = AMM_PAIR;
+let poolRegQuote = "kas";
+let poolRegBase = "poc";
+let poolRegQuoteAmt = "46.30";
+let poolRegBaseAmt = "1.00";
+let poolMoveFrom = AMM_PAIR;
+let poolMoveTo = "";
+let poolMoveAsset = "poc";
+let poolMoveAmt = "1.00";
+let poolPairPutQuote = "10";
+let poolPairPutBase = "1.00";
 
 function poolBook() {
   const dex = (state.home && state.home.dex) || state.dex || { sompi: "0", cents: "0", shares: "0", mine: "0", holders: 0, note: "" };
@@ -5566,7 +5577,7 @@ function paintPoolPreview() {
   try {
     const from = sideOf(poolBuyFrom);
     const to = sideOf(poolBuyTo);
-    const args = { dex, from, to, oracle: state.oracle };
+    const args = { dex, from, to, oracle: state.oracle, pair: poolPairId };
     if (poolQuoteMode === "want") {
       const raw = fieldValue("pool-want-amt") || poolWantDraft;
       if (to === "kas") args.wantSompi = parseTkas(raw);
@@ -5602,6 +5613,65 @@ function sideOption(id, picked) {
   return '<option value="' + id + '"' + (picked === id ? " selected" : "") + ">" + esc(sideName(id)) + "</option>";
 }
 
+function poolPairs(dex) {
+  return Array.isArray(dex.pairs) && dex.pairs.length ? dex.pairs : [{ id: AMM_PAIR, quote: "kas", base: "poc", kind: "amm", quoteName: "tKAS", baseName: "K Dollar", num: "0", den: "0", quoteAmt: dex.sompi || "0", baseAmt: dex.cents || "0", swaps: "0", reserveMoves: "0" }];
+}
+
+function selectedPair(dex) {
+  const rows = poolPairs(dex);
+  return rows.find((row) => row.id === poolPairId) || rows[0];
+}
+
+function pairPickerHtml(dex) {
+  const rows = poolPairs(dex);
+  if (!rows.some((row) => row.id === poolPairId)) poolPairId = rows[0].id;
+  const picked = selectedPair(dex);
+  let html = "<h3>DexCore registry</h3><p class=\"fine\">Classroom analog of Sutton DexCore. Each DexPair is quote against base. The AMM pair uses constant product. Ratio pairs use quote/base at a fixed ratio, with partial fills (the Argent demo was whole-lot only). Swaps do not contend on Core.</p><label class=\"mint-line\"><span>Pair</span><select id=\"pool-pair\">";
+  for (const row of rows) {
+    html += '<option value="' + esc(row.id) + '"' + (row.id === poolPairId ? " selected" : "") + ">" + esc(row.id) + " · " + esc(row.kind) + " · " + esc(row.quoteName) + "/" + esc(row.baseName) + "</option>";
+  }
+  html += "</select></label>";
+  html += '<p class="fine">This pair: ' + esc(picked.kind) + ". Quote " + esc(picked.quoteName) + " " + esc(picked.kind === "amm" ? formatTkas(picked.quoteAmt) : picked.quote === "kas" ? formatTkas(picked.quoteAmt) : formatCents(picked.quoteAmt)) + ". Base " + esc(picked.baseName) + " " + esc(picked.kind === "amm" || picked.base === "kas" ? (picked.base === "kas" ? formatTkas(picked.baseAmt) : formatCents(picked.baseAmt)) : formatCents(picked.baseAmt)) + ". Swaps " + esc(picked.swaps || "0") + ". Reserve moves " + esc(picked.reserveMoves || "0") + (picked.kind === "ratio" ? ". Ratio " + esc(picked.num) + "/" + esc(picked.den) : "") + ".</p>";
+  return html;
+}
+
+function pairFundHtml(dex) {
+  const picked = selectedPair(dex);
+  if (!picked || picked.kind !== "ratio") return "";
+  return "<h3>Fund this pair</h3><p class=\"fine\">Transfer quote and/or base into the pair covenant analog, as Sutton funds DexPair reserves.</p>" +
+    '<label class="mint-line"><span>' + esc(picked.quoteName) + '</span><input id="pool-pair-quote" inputmode="decimal" autocomplete="off" value="' + esc(poolPairPutQuote) + '"></label>' +
+    '<label class="mint-line"><span>' + esc(picked.baseName) + '</span><input id="pool-pair-base" inputmode="decimal" autocomplete="off" value="' + esc(poolPairPutBase) + '"></label>' +
+    '<button type="button" id="pool-pair-put">Fund the pair</button>';
+}
+
+function pairRegisterHtml() {
+  return "<h3>Register a pair</h3><p class=\"fine\">DexCore.register_pair analog. Type how much quote one base unit costs. Label C.</p>" +
+    '<label class="mint-line"><span>Quote</span><select id="pool-reg-quote">' + sideOption("kas", poolRegQuote) + sideOption("poc", poolRegQuote) + sideOption("fiat", poolRegQuote) + "</select></label>" +
+    '<label class="mint-line"><span>Base</span><select id="pool-reg-base">' + sideOption("poc", poolRegBase) + sideOption("kas", poolRegBase) + sideOption("fiat", poolRegBase) + "</select></label>" +
+    '<label class="mint-line"><span>Quote amount</span><input id="pool-reg-qamt" inputmode="decimal" autocomplete="off" value="' + esc(poolRegQuoteAmt) + '"></label>' +
+    '<label class="mint-line"><span>Base amount</span><input id="pool-reg-bamt" inputmode="decimal" autocomplete="off" value="' + esc(poolRegBaseAmt) + '"></label>' +
+    '<button type="button" id="pool-register">Register pair</button>';
+}
+
+function pairMoveHtml(dex) {
+  const rows = poolPairs(dex);
+  if (rows.length < 2) return "<h3>Move reserve</h3><p class=\"fine\">Register a second pair, then move a reserve through DexCore.witness_registry.</p>";
+  if (!rows.some((row) => row.id === poolMoveFrom)) poolMoveFrom = rows[0].id;
+  if (!poolMoveTo || poolMoveTo === poolMoveFrom) poolMoveTo = rows.find((row) => row.id !== poolMoveFrom).id;
+  let fromOpts = "";
+  let toOpts = "";
+  for (const row of rows) {
+    fromOpts += '<option value="' + esc(row.id) + '"' + (row.id === poolMoveFrom ? " selected" : "") + ">" + esc(row.id) + "</option>";
+    toOpts += '<option value="' + esc(row.id) + '"' + (row.id === poolMoveTo ? " selected" : "") + ">" + esc(row.id) + "</option>";
+  }
+  return "<h3>Move reserve</h3><p class=\"fine\">Classroom analog of Sutton DexPair.move_reserve. Core only witnesses the registry. The other asset on the source pair is not moved.</p>" +
+    '<label class="mint-line"><span>From</span><select id="pool-move-from">' + fromOpts + "</select></label>" +
+    '<label class="mint-line"><span>To</span><select id="pool-move-to">' + toOpts + "</select></label>" +
+    '<label class="mint-line"><span>Asset</span><select id="pool-move-asset">' + sideOption("kas", poolMoveAsset) + sideOption("poc", poolMoveAsset) + sideOption("fiat", poolMoveAsset) + "</select></label>" +
+    '<label class="mint-line"><span>Amount</span><input id="pool-move-amt" inputmode="decimal" autocomplete="off" value="' + esc(poolMoveAmt) + '"></label>' +
+    '<button type="button" id="pool-move-go">Move reserve</button>';
+}
+
 function paintPool() {
   const dex = poolBook();
   const stored = state.account ? formatTkas(state.account.poolKas || 0) : "0";
@@ -5616,7 +5686,7 @@ function paintPool() {
   panel.innerHTML =
     '<div class="stall-head"><h2>Shorless DEX</h2>' + placeActs('<button type="button" id="pool-close">Close</button>') + "</div>" +
     shorlessGateHtml() +
-    "<p><strong>The three things.</strong> This Shorless DEX stores tKAS and classroom K Dollar. The Shorless vault holds notes. The bank locks already-held tKAS at the live quote. Every swap shows exact YOU PAY and YOU RECEIVE. Classroom euro is 1:1 with K Dollar, near instant. Highly theoretical. There is no real dollar. This is not Kaspa Dollar.</p>" +
+    "<p><strong>The three things.</strong> This Shorless DEX stores tKAS and classroom K Dollar. DexCore registers pairs. The AMM pair is tKAS against K Dollar. Ratio pairs follow Sutton's Argent DexPair draft, with partial fills. Swaps do not touch Core. Move reserve checks the registry. The Shorless vault holds notes. The bank locks already-held tKAS at the live quote. Every swap shows exact YOU PAY and YOU RECEIVE. Classroom euro is 1:1 with K Dollar, near instant. Highly theoretical. There is no real dollar. This is not Kaspa Dollar. Label C. Not on-chain Argent.</p>" +
     '<p class="fine">' + esc(dex.note || "Shorless DEX.") + "</p>" +
     '<div class="swap-bals">' +
     '<div class="swap-bal"><span>Pool tKAS</span><strong>' + esc(formatTkas(dex.sompi || 0)) + "</strong><small>" + esc(dex.holders || 0) + " holders</small></div>" +
@@ -5624,6 +5694,7 @@ function paintPool() {
     '<div class="swap-bal"><span>Your shares</span><strong>' + esc(dex.mine || "0") + "</strong><small>stored tKAS " + esc(stored) + "</small></div>" +
     '<div class="swap-bal"><span>Your K Dollar</span><strong>' + esc(poc) + "</strong><small>EUR classroom " + esc(fiat) + "</small></div>" +
     "</div>" +
+    pairPickerHtml(dex) +
     '<div class="kw-row"><button type="button" id="pool-vault">Shorless vault</button><button type="button" id="pool-bank">Bank lock</button></div>' +
     "<h3>Put</h3>" +
     "<p class=\"fine\">Incremental. The first put needs both sides. Later you can add tKAS, K Dollar, or both. Stored tKAS is used before a new send.</p>" +
@@ -5659,6 +5730,9 @@ function paintPool() {
     "<p class=\"fine\">Burn shares. K Dollar returns to the book. tKAS returns as stored tKAS on this address.</p>" +
     '<label class="mint-line"><span>Shares</span><input id="pool-take" inputmode="numeric" autocomplete="off" value="' + esc(poolShareDraft) + '"></label>' +
     '<button type="button" id="pool-out">Take from the pool</button>' +
+    pairFundHtml(dex) +
+    pairRegisterHtml() +
+    pairMoveHtml(dex) +
     statusLine();
   const shut = document.getElementById("pool-close");
   if (shut) shut.onclick = () => openMode("world");
@@ -5725,6 +5799,42 @@ function paintPool() {
   if (takeAmt) takeAmt.addEventListener("input", () => { poolShareDraft = fieldValue("pool-take"); });
   const take = document.getElementById("pool-out");
   if (take) take.onclick = () => runPoolTake();
+  const pairSel = document.getElementById("pool-pair");
+  if (pairSel) pairSel.onchange = () => {
+    poolPairId = pairSel.value;
+    const picked = selectedPair(dex);
+    if (picked && picked.kind === "ratio") {
+      poolBuyFrom = picked.quote;
+      poolBuyTo = picked.base;
+    }
+    paintPool();
+  };
+  const pairQuote = document.getElementById("pool-pair-quote");
+  if (pairQuote) pairQuote.addEventListener("input", () => { poolPairPutQuote = fieldValue("pool-pair-quote"); });
+  const pairBase = document.getElementById("pool-pair-base");
+  if (pairBase) pairBase.addEventListener("input", () => { poolPairPutBase = fieldValue("pool-pair-base"); });
+  const pairPut = document.getElementById("pool-pair-put");
+  if (pairPut) pairPut.onclick = () => runPoolPairPut();
+  const regQ = document.getElementById("pool-reg-quote");
+  if (regQ) regQ.onchange = () => { poolRegQuote = sideOf(regQ.value); };
+  const regB = document.getElementById("pool-reg-base");
+  if (regB) regB.onchange = () => { poolRegBase = sideOf(regB.value); };
+  const regQa = document.getElementById("pool-reg-qamt");
+  if (regQa) regQa.addEventListener("input", () => { poolRegQuoteAmt = fieldValue("pool-reg-qamt"); });
+  const regBa = document.getElementById("pool-reg-bamt");
+  if (regBa) regBa.addEventListener("input", () => { poolRegBaseAmt = fieldValue("pool-reg-bamt"); });
+  const regGo = document.getElementById("pool-register");
+  if (regGo) regGo.onclick = () => runPoolRegister();
+  const mvFrom = document.getElementById("pool-move-from");
+  if (mvFrom) mvFrom.onchange = () => { poolMoveFrom = mvFrom.value; };
+  const mvTo = document.getElementById("pool-move-to");
+  if (mvTo) mvTo.onchange = () => { poolMoveTo = mvTo.value; };
+  const mvAsset = document.getElementById("pool-move-asset");
+  if (mvAsset) mvAsset.onchange = () => { poolMoveAsset = sideOf(mvAsset.value); };
+  const mvAmt = document.getElementById("pool-move-amt");
+  if (mvAmt) mvAmt.addEventListener("input", () => { poolMoveAmt = fieldValue("pool-move-amt"); });
+  const mvGo = document.getElementById("pool-move-go");
+  if (mvGo) mvGo.onclick = () => runPoolMoveReserve();
   paintPoolPreview();
   wirePlaceExit();
 }
@@ -5771,6 +5881,82 @@ async function runPoolPut() {
   }
 }
 
+async function runPoolRegister() {
+  if (!requireId() || poolBusy) return;
+  poolRegQuote = sideOf((document.getElementById("pool-reg-quote") || {}).value || poolRegQuote);
+  poolRegBase = sideOf((document.getElementById("pool-reg-base") || {}).value || poolRegBase);
+  poolRegQuoteAmt = fieldValue("pool-reg-qamt");
+  poolRegBaseAmt = fieldValue("pool-reg-bamt");
+  poolBusy = true;
+  try {
+    const body = await post("/api/1984/guest/pool/register", {
+      quote: poolRegQuote,
+      base: poolRegBase,
+      quoteAmt: poolRegQuoteAmt,
+      baseAmt: poolRegBaseAmt,
+    });
+    if (!body.ok) {
+      say(body.error || "The pair did not register.", true);
+      return;
+    }
+    if (body.pair && body.pair.id) poolPairId = body.pair.id;
+    takePoolResult(body, "Registered DexPair " + (body.pair && body.pair.id) + ". Label C. Not on-chain Argent.");
+  } catch (err) {
+    say((err && err.message) || "The pair did not register.", true);
+  } finally {
+    poolBusy = false;
+  }
+}
+
+async function runPoolPairPut() {
+  if (!requireId() || poolBusy) return;
+  poolPairPutQuote = fieldValue("pool-pair-quote");
+  poolPairPutBase = fieldValue("pool-pair-base");
+  poolBusy = true;
+  try {
+    const body = await post("/api/1984/guest/pool/pair-put", {
+      pair: poolPairId,
+      quoteAmt: poolPairPutQuote,
+      baseAmt: poolPairPutBase,
+    }, 90000);
+    if (!body.ok) {
+      say(body.error || "The pair was not funded.", true);
+      return;
+    }
+    takePoolResult(body, "Funded DexPair " + poolPairId + ". Not Kaspa Dollar.");
+  } catch (err) {
+    say((err && err.message) || "The pair was not funded.", true);
+  } finally {
+    poolBusy = false;
+  }
+}
+
+async function runPoolMoveReserve() {
+  if (!requireId() || poolBusy) return;
+  poolMoveFrom = (document.getElementById("pool-move-from") || {}).value || poolMoveFrom;
+  poolMoveTo = (document.getElementById("pool-move-to") || {}).value || poolMoveTo;
+  poolMoveAsset = sideOf((document.getElementById("pool-move-asset") || {}).value || poolMoveAsset);
+  poolMoveAmt = fieldValue("pool-move-amt");
+  poolBusy = true;
+  try {
+    const body = await post("/api/1984/guest/pool/move", {
+      from: poolMoveFrom,
+      to: poolMoveTo,
+      asset: poolMoveAsset,
+      amount: poolMoveAmt,
+    });
+    if (!body.ok) {
+      say(body.error || "The reserve did not move.", true);
+      return;
+    }
+    takePoolResult(body, "Moved reserve from " + poolMoveFrom + " to " + poolMoveTo + ". DexCore witnessed the registry. Label C.");
+  } catch (err) {
+    say((err && err.message) || "The reserve did not move.", true);
+  } finally {
+    poolBusy = false;
+  }
+}
+
 async function runPoolBuy() {
   if (!requireId() || poolBusy) return;
   poolBuyDraft = fieldValue("pool-buy-amt");
@@ -5779,7 +5965,7 @@ async function runPoolBuy() {
   try {
     const from = sideOf(poolBuyFrom);
     const to = sideOf(poolBuyTo);
-    const payload = { from, to };
+    const payload = { from, to, pair: poolPairId };
     if (poolQuoteMode === "want") payload.want = poolWantDraft;
     else if (from === "kas") {
       payload.kas = poolBuyDraft;
