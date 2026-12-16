@@ -159,9 +159,10 @@ test("you drive on the grass and walk inside a shop", () => {
   assert.match(move, /glideBlend\(car\.position\.distanceTo\(carGoal\), dt, DRIVE_MS\)/);
   assert.match(move, /followBlend\(dt, CAM_FOLLOW\)/);
   assert.equal(squarePixelRatio(1), 1);
-  assert.equal(squarePixelRatio(2), 1.5);
-  assert.equal(squarePixelRatio(3), 1.5);
+  assert.equal(squarePixelRatio(2), 1);
+  assert.equal(squarePixelRatio(3), 1);
   assert.match(move, /squarePixelRatio\(window\.devicePixelRatio\)/);
+  assert.match(move, /alpha: false/);
   assert.match(move, /shadowMap\.autoUpdate = false/);
   assert.match(move, /PCFShadowMap/);
   assert.match(move, /mapSize\.set\(1024, 1024\)/);
@@ -1501,7 +1502,9 @@ test("the next cinema film is decoded before the click", () => {
   const client = readFileSync(new URL("./client.mjs", import.meta.url), "utf8");
   assert.match(view, /const slots = \[0, 1, 2\]/);
   assert.match(view, /warmCinema\(src, keep\)/);
-  assert.match(view, /fitScreen\(cinema\.picture, cinema\.hintW, cinema\.hintH\);\r?\n\s*canvas\.dataset\.mode = venue;\r?\n\s*renderer\.render\(scene, camera\);\r?\n\s*return;/);
+  assert.match(view, /fitScreen\(cinema\.picture, cinema\.hintW, cinema\.hintH\);\r?\n\s*markMode\(venue\);\r?\n\s*renderer\.render\(scene, camera\);\r?\n\s*return;/);
+  const renderFn = view.slice(view.indexOf("function render(now)"), view.indexOf("function ndc(ev)"));
+  assert.ok(renderFn.indexOf("paintPadFilms()") > renderFn.indexOf("if (flightMs !== 0)"));
   const play = client.slice(client.indexOf("function playReelAt"), client.indexOf("function primeReel"));
   assert.ok(play.indexOf("cueCinema") < play.indexOf("paintShow"));
   const startBody = play.slice(play.indexOf("const start"), play.indexOf("const opening"));
@@ -1512,7 +1515,7 @@ test("the next cinema film is decoded before the click", () => {
   assert.equal(spareReelSlot(0, opening, keep, "random/r10.mp4"), 2);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "random/r10.mp4", "random/r03.mp4"], keep, "random/r10.mp4"), -1);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "", ""], keep, ""), 1);
-  assert.match(client, /view3d\.mjs\?v=86/);
+  assert.match(client, /view3d\.mjs\?v=87/);
   assert.match(client, /function armShuffledReel/);
   assert.match(client, /beginShow\(false\)/);
 });

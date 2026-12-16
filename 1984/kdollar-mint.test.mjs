@@ -33,7 +33,7 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=218/);
+  assert.match(html, /1984\/client\.mjs\?v=219/);
 });
 
 test("the classroom pool stores tKAS and K Dollar beside the Shorless vault", () => {

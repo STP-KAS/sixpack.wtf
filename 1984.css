@@ -221,7 +221,7 @@ body.page-1984 main.kw-stage {
   padding: 0;
 }
 .kw-stage { position: absolute; inset: 0; min-height: 0; background: #1a1612; }
-.kw-stage canvas#view { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; background: #6a7a48; }
+.kw-stage canvas#view { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; background: #6a7a48; transform: translateZ(0); }
 .kw-veil {
   position: absolute;
   inset: 0;
@@ -286,8 +286,8 @@ body.page-1984 main.kw-stage {
 .kw.room .kw-lot-buy,
 .kw.flight .kw-lot-buy { display: none; }
 @keyframes lot-pulse {
-  0%, 100% { box-shadow: 0 10px 0 #6b5018, 0 0 0 0 rgba(255, 231, 168, 0.95); }
-  50% { box-shadow: 0 10px 0 #6b5018, 0 0 0 18px rgba(255, 231, 168, 0); }
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.04); }
 }
 .kw.owns:not(.driving) .kw-ride {
   min-width: 22rem;

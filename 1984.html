@@ -7,7 +7,7 @@
   <meta name="description" content="Experimental only. A small Testnet-10 page to try things out. One core use for crypto is money you can spend anywhere: one receiver pays another receiver. Kaspa aims to do more than payments, but that is the part tested here.">
   <link rel="canonical" href="https://sixpack.wtf/1984.html">
   <link rel="stylesheet" href="site.css?v=30">
-  <link rel="stylesheet" href="1984.css?v=91">
+  <link rel="stylesheet" href="1984.css?v=92">
   <script>
     window.TOWN_API = "https://spelling-barrel-anti-kitchen.trycloudflare.com";
   </script>
@@ -39,11 +39,11 @@
     <p class="kw-hint hint-phone">Drag a finger to look. Tap the ground to walk or drive. Step moves you. Left and Right turn you. Tap a building you are next to and you walk in. In the cafe, take a seat and the menu blinks, or order at the counter. The mint and the bank open as soon as you walk in. Square leaves the room. Exit to the square is on the shop card. Buy a roadster. See what happens. That gold button is on the square, and the parking lot sells it. Once it is yours, Launch into space is the gold button. Get out is the other gold button. Lux's cinema is the dark building. Take a seat, then the screen.</p>
     <p id="juice-banner" class="juice-banner" hidden></p>
     <p id="sim-big" class="sim-big" hidden></p>
-    <audio id="launch-sound" src="1984/launch.mp3" preload="auto"></audio>
-    <audio id="release-sound" src="1984/release.mp3" preload="auto"></audio>
-    <audio id="comms-sound" src="1984/comms.mp3" preload="auto"></audio>
-    <video id="hotstage-film" class="flight-film" src="1984/hotstage.mp4" playsinline webkit-playsinline preload="auto" hidden></video>
-    <video id="release-film" class="flight-film" src="1984/release-film.mp4" playsinline webkit-playsinline preload="auto" hidden></video>
+    <audio id="launch-sound" src="1984/launch.mp3" preload="none"></audio>
+    <audio id="release-sound" src="1984/release.mp3" preload="none"></audio>
+    <audio id="comms-sound" src="1984/comms.mp3" preload="none"></audio>
+    <video id="hotstage-film" class="flight-film" src="1984/hotstage.mp4" playsinline webkit-playsinline preload="none" hidden></video>
+    <video id="release-film" class="flight-film" src="1984/release-film.mp4" playsinline webkit-playsinline preload="none" hidden></video>
     <button type="button" id="log-out-clear" class="kw-logout">Log out</button>
     <div class="kw-turns">
       <button type="button" class="kw-turn" data-turn="left">Left</button>
@@ -181,6 +181,6 @@
     button.addEventListener("click", arm);
   })();
 </script>
-<script type="module" src="1984/client.mjs?v=218"></script>
+<script type="module" src="1984/client.mjs?v=219"></script>
 </body>
 </html>

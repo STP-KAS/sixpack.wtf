@@ -147,10 +147,10 @@ export const DRIVE_MS = 75;
 /** Camera catch-up while walking or driving. Higher stays on the body. */
 export const CAM_FOLLOW = 20;
 
-/** Drawing scale for the square. A dense screen stops at 1.5 so a walk does not fill the GPU. */
+/** Drawing scale for the square. One CSS pixel, so a walk does not fill the GPU. */
 export function squarePixelRatio(dpr) {
   const n = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  return Math.min(n, 1.5);
+  return Math.min(n, 1);
 }
 
 /** Fraction of a gap closed this frame. `dt` is seconds, already capped by the frame. */
@@ -2028,19 +2028,23 @@ function figure(color) {
     nose,
   );
   group.scale.setScalar(1.25);
+  group.userData.limbs = {
+    legL: group.getObjectByName("legL"),
+    legR: group.getObjectByName("legR"),
+    armL: group.getObjectByName("armL"),
+    armR: group.getObjectByName("armR"),
+  };
   return group;
 }
 
 function pose(group, now, moving) {
+  const limbs = group.userData.limbs;
+  if (!limbs) return;
   const swing = Math.sin(now / 150 + group.position.x) * (moving ? 0.7 : 0.1);
-  const legL = group.getObjectByName("legL");
-  const legR = group.getObjectByName("legR");
-  const armL = group.getObjectByName("armL");
-  const armR = group.getObjectByName("armR");
-  if (legL) legL.rotation.x = swing;
-  if (legR) legR.rotation.x = -swing;
-  if (armL) armL.rotation.x = -swing * 0.65;
-  if (armR) armR.rotation.x = swing * 0.65;
+  limbs.legL.rotation.x = swing;
+  limbs.legR.rotation.x = -swing;
+  limbs.armL.rotation.x = -swing * 0.65;
+  limbs.armR.rotation.x = swing * 0.65;
 }
 
 function paintJokeCanvas(g, canvas, text) {
@@ -2858,12 +2862,12 @@ export function buildFlight() {
     const film = document.createElement("video");
     if (film && typeof film.play === "function") {
       film.playsInline = true;
-      film.preload = "auto";
+      film.preload = "none";
       film.muted = false;
       film.volume = 0.85;
+      film.dataset.padSide = side < 0 ? "l" : "r";
       film.setAttribute("playsinline", "");
       film.setAttribute("webkit-playsinline", "");
-      film.src = side < 0 ? PAD_LEFT : PAD_RIGHT;
       film.style.cssText = "position:fixed;left:0;top:0;width:480px;height:360px;transform:translateX(-120vw);pointer-events:none;opacity:1";
       if (document.body) document.body.appendChild(film);
       const map = new THREE.VideoTexture(film);
@@ -3328,8 +3332,8 @@ export function buildFlight() {
     skyEl.muted = true;
     skyEl.loop = true;
     skyEl.playsInline = true;
-    skyEl.preload = "auto";
-    skyEl.src = "1984/space.mp4";
+    skyEl.preload = "none";
+    skyEl.dataset.wakeSrc = "1984/space.mp4";
     skyEl.setAttribute("playsinline", "");
     skyEl.setAttribute("muted", "");
     skyEl.setAttribute("aria-hidden", "true");
@@ -3383,8 +3387,8 @@ export function buildFlight() {
     saturnEl.muted = true;
     saturnEl.loop = true;
     saturnEl.playsInline = true;
-    saturnEl.preload = "auto";
-    saturnEl.src = "1984/saturn.mp4";
+    saturnEl.preload = "none";
+    saturnEl.dataset.wakeSrc = "1984/saturn.mp4";
     saturnEl.setAttribute("playsinline", "");
     saturnEl.setAttribute("muted", "");
     saturnEl.setAttribute("aria-hidden", "true");
@@ -3408,8 +3412,8 @@ export function buildFlight() {
     earthEl.muted = true;
     earthEl.loop = true;
     earthEl.playsInline = true;
-    earthEl.preload = "auto";
-    earthEl.src = "1984/earth.mp4";
+    earthEl.preload = "none";
+    earthEl.dataset.wakeSrc = "1984/earth.mp4";
     earthEl.addEventListener("loadedmetadata", () => {
       const duration = Number(earthEl.duration);
       if (duration > 0) {
@@ -4068,7 +4072,12 @@ function addInvite(group, radius, mode) {
   group.add(ring);
 }
 
+const inviteSeen = new WeakMap();
+
 function showInvites(root, kinds) {
+  const key = kinds && kinds.length ? kinds.join("\0") : "";
+  if (inviteSeen.get(root) === key) return;
+  inviteSeen.set(root, key);
   const on = new Set(kinds);
   root.traverse((node) => {
     if (node.name !== "invite") return;
@@ -4989,7 +4998,7 @@ function buildHuntRoom(maps) {
 export function mountWorld(canvas, map, api) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   } catch (err) {
     console.error(err);
     canvas.dataset.gl = "fail";
@@ -5045,6 +5054,9 @@ export function mountWorld(canvas, map, api) {
   const player = figure("#f2d16b");
   player.traverse((obj) => { obj.castShadow = false; });
   const roadster = town.getObjectByName("roadster-car");
+  const townWater = town.getObjectByName("fountain-water");
+  const townBench = town.getObjectByName("town-bench");
+  const townFan = roadster ? roadster.getObjectByName("suction-fan") : null;
   const shadowMark = new THREE.Vector3();
   if (roadster) shadowMark.copy(roadster.position);
   const shadow = new THREE.Mesh(
@@ -5087,6 +5099,8 @@ export function mountWorld(canvas, map, api) {
   let flightYaw = 0;
   let flightPitch = 1.05;
   let flightWas = 0;
+  const flightDay = new THREE.Color("#9ec4e0");
+  const flightNight = new THREE.Color("#020308");
 
   const marker = new THREE.Mesh(
     new THREE.RingGeometry(0.28, 0.46, 24),
@@ -5207,6 +5221,55 @@ export function mountWorld(canvas, map, api) {
     return groundStep(stepFwd.x, stepFwd.z, stepRight.x, stepRight.z, intent.forward, intent.strafe);
   }
 
+  function markMode(mode) {
+    if (canvas.dataset.mode !== mode) canvas.dataset.mode = mode;
+  }
+
+  function markRide(ride) {
+    if (canvas.dataset.ride !== ride) canvas.dataset.ride = ride;
+  }
+
+  function wakeFilm(el) {
+    if (!el || el.dataset.woke === "1") return;
+    const src = el.dataset.wakeSrc;
+    if (!src) return;
+    el.dataset.woke = "1";
+    el.preload = "auto";
+    el.src = src;
+  }
+
+  // The square stays up without these files. Launch is the first time a decoder opens.
+  function wakeFlightMedia() {
+    if (flight.mediaAwake) return;
+    flight.mediaAwake = true;
+    wakeFilm(flight.spaceVideo);
+    wakeFilm(flight.saturnVideo);
+    wakeFilm(flight.earthVideo);
+    const pads = flight.padVideos || [];
+    for (let i = 0; i < pads.length; i++) {
+      const film = pads[i];
+      if (!film || film.dataset.woke === "1") continue;
+      film.dataset.woke = "1";
+      film.preload = "auto";
+      const side = film.dataset.padSide === "l" ? -1 : 1;
+      film.src = side < 0 ? PAD_LEFT : PAD_RIGHT;
+    }
+  }
+
+  function paintPadFilms() {
+    const padFilms = flight.padVideos || [];
+    for (let i = 0; i < padFilms.length; i++) {
+      const film = padFilms[i];
+      if (!film._padMap || film.readyState < 2 || flight.padFilmsDone) continue;
+      film._padMap.needsUpdate = true;
+      const screen = flight.padScreens && flight.padScreens[i];
+      if (screen && screen.material && screen.material.map !== film._padMap) {
+        screen.material.map = film._padMap;
+        screen.material.needsUpdate = true;
+      }
+    }
+  }
+
   function paintFlight(now, ms) {
     if (benchLine) benchLine.visible = false;
     town.visible = false;
@@ -5221,7 +5284,7 @@ export function mountWorld(canvas, map, api) {
       scene.fog.color.set("#07080c");
       scene.fog.near = 1;
       scene.fog.far = 4;
-      canvas.dataset.mode = "flight";
+      markMode("flight");
       return;
     }
     if (flightWas <= 0) {
@@ -5289,15 +5352,13 @@ export function mountWorld(canvas, map, api) {
       camera.far = 1400;
       camera.updateProjectionMatrix();
     }
-    const day = new THREE.Color("#9ec4e0");
-    const night = new THREE.Color("#020308");
-    scene.background.copy(day).lerp(night, pose.sky);
+    scene.background.copy(flightDay).lerp(flightNight, pose.sky);
     scene.fog.color.copy(scene.background);
     const fog = flightFog(pose);
     scene.fog.near = fog.near;
     scene.fog.far = fog.far;
     renderer.toneMappingExposure = 0.94 + pose.plume * 0.3;
-    canvas.dataset.mode = "flight";
+    markMode("flight");
   }
 
   function snap() {
@@ -5306,7 +5367,7 @@ export function mountWorld(canvas, map, api) {
     shown.copy(goal);
     lastStep.copy(shown);
     camFocus.copy(goal);
-    const parked = town.getObjectByName("roadster-car");
+    const parked = roadster;
     if (parked && api.driving && api.driving()) {
       parked.position.set(goal.x, 0, goal.z);
       const face = api.facing();
@@ -5314,27 +5375,22 @@ export function mountWorld(canvas, map, api) {
     }
   }
 
+  const siVideo = typeof document !== "undefined" ? document.getElementById("si-video") : null;
+  let shownWash = "";
+  let shownCold = null;
+
   function render(now) {
-    if (typeof document !== "undefined" && streamPictureUp(api.mode && api.mode(), document.getElementById("si-video"))) return;
+    if (streamPictureUp(api.mode && api.mode(), siVideo)) return;
     resize();
-    paintShadows(now);
-    const padFilms = flight.padVideos || [];
-    for (let i = 0; i < padFilms.length; i++) {
-      const film = padFilms[i];
-      if (!film._padMap || film.readyState < 2 || flight.padFilmsDone) continue;
-      film._padMap.needsUpdate = true;
-      const screen = flight.padScreens && flight.padScreens[i];
-      if (screen && screen.material && screen.material.map !== film._padMap) {
-        screen.material.map = film._padMap;
-        screen.material.needsUpdate = true;
-      }
-    }
     const flightMs = api.flight ? api.flight() : 0;
     if (flightMs !== 0) {
+      wakeFlightMedia();
+      paintPadFilms();
       paintFlight(now, flightMs);
       renderer.render(scene, camera);
       return;
     }
+    paintShadows(now);
     if (flightWas !== 0) {
       lapLeft = 0;
       if (camera.fov !== 42) {
@@ -5399,7 +5455,10 @@ export function mountWorld(canvas, map, api) {
     scene.fog.near = indoors ? 18 : 22;
     scene.fog.far = indoors ? 46 : 70;
     const wash = bank.room.visible ? "#2a241c" : stall.room.visible ? stall.stalls.find((item) => item.id === stallId).wash : cinema.room.visible ? "#07080c" : hunt.room.visible ? "#2a2018" : "#c47a52";
-    scene.background.set(wash);
+    if (wash !== shownWash) {
+      shownWash = wash;
+      scene.background.set(wash);
+    }
     const clerk = api.clerk ? api.clerk() : "";
     const panelBank = api.mode() === "bank";
     for (const booth of bank.booths) {
@@ -5415,10 +5474,15 @@ export function mountWorld(canvas, map, api) {
     for (const booth of bank.booths) {
       if (!booth.chain) continue;
       booth.chain.visible = cold;
-      booth.shutter.material.color.set(cold ? "#7d8b98" : "#ffffff");
     }
-    const water = town.getObjectByName("fountain-water");
-    if (water) water.position.y = 0.28 + Math.sin(now / 420) * 0.012;
+    if (cold !== shownCold) {
+      shownCold = cold;
+      const shutter = cold ? "#7d8b98" : "#ffffff";
+      for (const booth of bank.booths) {
+        if (booth.shutter) booth.shutter.material.color.set(shutter);
+      }
+    }
+    if (townWater) townWater.position.y = 0.28 + Math.sin(now / 420) * 0.012;
     if (maps.water) maps.water.offset.y = (now / 3800) % 1;
     for (const cloth of awnings) {
       const stir = api.mode() === cloth.userData.shop ? 0.14 : 0.035;
@@ -5442,7 +5506,7 @@ export function mountWorld(canvas, map, api) {
         cinema.screenMat.needsUpdate = true;
       }
       fitScreen(cinema.picture, cinema.hintW, cinema.hintH);
-      canvas.dataset.mode = venue;
+      markMode(venue);
       renderer.render(scene, camera);
       return;
     } else if (indoors) {
@@ -5490,7 +5554,7 @@ export function mountWorld(canvas, map, api) {
       shown.lerp(bodyGoal, glideBlend(shown.distanceTo(bodyGoal), dt, pace));
       const moving = shown.distanceTo(lastStep) > 0.004;
       lastStep.copy(shown);
-      const car = town.getObjectByName("roadster-car");
+      const car = roadster;
       if (car && lapLeft > 0) {
         lapLeft = Math.max(0, lapLeft - dt);
         const u = 1 - lapLeft / 6;
@@ -5551,10 +5615,9 @@ export function mountWorld(canvas, map, api) {
         }
         car.userData.thrustLight.intensity = length > 0 ? 6 : 0;
         car.userData.thrustLight.visible = length > 0;
-        const townFan = car.getObjectByName("suction-fan");
         if (townFan) townFan.rotation.y += thrusting ? 0.45 : 0.06;
       }
-      canvas.dataset.ride = riding ? "car" : "foot";
+      markRide(riding ? "car" : "foot");
       for (const puff of puffs) {
         if (puff.userData.life <= 0) continue;
         puff.userData.life -= dt;
@@ -5588,30 +5651,29 @@ export function mountWorld(canvas, map, api) {
     showInvites(stall.room, stallId ? glow : []);
     showInvites(cinema.room, venue === "cinema" && !watching ? glow : []);
     showInvites(hunt.room, venue === "hunt" ? glow : []);
-    const bench = town.getObjectByName("town-bench");
-    if (bench) {
-      const stroll = benchWalk(now);
+    const bench = townBench;
+    const stroll = bench ? benchWalk(now) : null;
+    if (bench && stroll) {
       const at = worldOf(map, stroll.x + 0.5, stroll.y + 0.5, 0);
       bench.position.set(at.x, 0, at.z);
       if (stroll.moving) bench.rotation.y = stroll.yaw;
     }
-    if (benchLine && bench) {
+    if (benchLine && bench && stroll) {
       const board = benchLine.material.map && benchLine.material.map.image;
       const h = board && board.height ? board.height : 96;
-      const pose = benchLinePose(indoors, h);
-      if (!pose) {
+      const linePose = benchLinePose(indoors, h);
+      if (!linePose) {
         benchLine.visible = false;
       } else {
-        const stroll = benchWalk(now);
         if (benchLine.userData.label !== stroll.joke) writeJoke(benchLine, stroll.joke);
         benchLine.visible = true;
         benchLine.material.opacity = 1;
-        benchLine.scale.set(pose.sx, pose.sy, 1);
+        benchLine.scale.set(linePose.sx, linePose.sy, 1);
         if (benchLine.parent !== bench) bench.add(benchLine);
-        benchLine.position.set(pose.x, pose.y, pose.z);
+        benchLine.position.set(linePose.x, linePose.y, linePose.z);
       }
     }
-    canvas.dataset.mode = indoors ? venue : "world";
+    markMode(indoors ? venue : "world");
     renderer.render(scene, camera);
   }
 
@@ -5724,7 +5786,7 @@ export function mountWorld(canvas, map, api) {
         return;
       }
     }
-    const car = town.getObjectByName("roadster-car");
+    const car = roadster;
     if (car && api.car) {
       const carHits = raycaster.intersectObject(car, true);
       if (carHits.length) {
@@ -5821,15 +5883,18 @@ export function mountWorld(canvas, map, api) {
       fitScreen(cinema.picture, cinema.hintW, cinema.hintH);
     },
     spaceVideo() {
+      wakeFlightMedia();
       return flight.spaceVideo || null;
     },
     padVideos() {
+      wakeFlightMedia();
       return flight.padVideos || [];
     },
     dropPadFilms() {
       erasePadFilms(flight);
     },
     showPadFilms() {
+      wakeFlightMedia();
       armPadFilms(flight);
     },
     showKoni(lines) {
