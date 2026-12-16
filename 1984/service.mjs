@@ -54,7 +54,9 @@ import {
   applyDexBuy,
   applyDexTransfer,
   applyDexTake,
+  applyFiatSwap,
 } from "./ledger.mjs";
+import { describeSwap, quotePayForOut, readDex, sideOf } from "./dex-pool.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
 import {
@@ -117,6 +119,12 @@ export function create1984Service(deps) {
   const pruned = pruneOrphanShares(state);
   if ((born.retired || pruned) && typeof deps.save === "function") deps.save(state);
   let lock = Promise.resolve();
+  let swapChain = Promise.resolve();
+  function enqueueSwap(run) {
+    const next = swapChain.then(run, run);
+    swapChain = next.then(() => undefined, () => undefined);
+    return next;
+  }
   let oracle = { price: 0, at: 0 };
   const hits = new Map();
   const streamTickets = new Map();
@@ -661,6 +669,9 @@ export function create1984Service(deps) {
     }
     if (pathname === "/api/1984/guest/pool/take") {
       return await takePool(address, body);
+    }
+    if (pathname === "/api/1984/guest/pool/quote") {
+      return await quotePool(body);
     }
     return { status: 404, body: { ok: false, error: "Not found." } };
   }
@@ -1325,13 +1336,80 @@ export function create1984Service(deps) {
     });
   }
 
+  async function quotePool(body) {
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
+    const from = sideOf(body && body.from ? body.from : "kas");
+    const to = sideOf(body && body.to ? body.to : "poc");
+    const wantRaw = String((body && body.want) || "").trim();
+    let paySompi = 0n;
+    let payCents = 0n;
+    let wantSompi = 0n;
+    let wantCents = 0n;
+    if (wantRaw) {
+      if (to === "kas") wantSompi = parseTkas(wantRaw);
+      else wantCents = parseDollars(wantRaw);
+    } else {
+      if (from === "kas") paySompi = optionalTkas((body && (body.kas || body.amount)) || "");
+      else payCents = optionalCents({ ...(body || {}), from: from === "fiat" ? "poc" : from });
+    }
+    const quote = describeSwap({
+      dex: readDex(state),
+      from,
+      to,
+      paySompi,
+      payCents,
+      wantSompi,
+      wantCents,
+      oracle: usd,
+    });
+    return { status: 200, body: { ok: true, ...quote } };
+  }
+
   async function buyPool(address, body, guest) {
     const guests = guest ? guestApi() : deps.guests;
     if (guest) await guests.sessionKey({ token: body.token, address });
-    const from = classroomRail(body.from || "kas");
-    const to = classroomRail(body.to || "poc");
-    if (from === "kas" && to === "poc") {
-      const sompi = optionalTkas(body.kas || body.amount);
+    return enqueueSwap(() => buyPoolNow(address, body, guest, guests));
+  }
+
+  async function buyPoolNow(address, body, guest, guests) {
+    const from = sideOf(body.from || "kas");
+    const to = sideOf(body.to || "poc");
+    const wantRaw = String(body.want || "").trim();
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
+
+    if ((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc")) {
+      let cents = optionalCents({ ...body, from: "poc" });
+      if (cents <= 0n && wantRaw) cents = parseDollars(wantRaw);
+      if (cents <= 0n && body.amount) cents = parseDollars(body.amount);
+      if (cents <= 0n) throw new Error("Type an amount above zero.");
+      let settled = null;
+      if (from === "poc") settled = await settleClassroomCents(address, body, cents);
+      return queue(async () => {
+        const quote = describeSwap({ dex: readDex(state), from, to, payCents: cents, oracle: usd });
+        const out = applyFiatSwap(
+          state,
+          { address, from, to, cents, prepaidCents: settled && settled.prepaidCents },
+          deps.now()
+        );
+        state = out.state;
+        deps.save(state);
+        return { status: 200, body: { ...out.result, quote } };
+      });
+    }
+
+    if (from === "kas" && (to === "poc" || to === "fiat")) {
+      let sompi = optionalTkas(body.kas || body.amount);
+      if (wantRaw) {
+        const wantCents = parseDollars(wantRaw);
+        sompi = quotePayForOut(readDex(state).sompi, readDex(state).cents, wantCents);
+      }
+      if (sompi <= 0n) throw new Error("Type a tKAS amount above zero.");
       const split = storedThenPay(address, sompi);
       let payment = null;
       if (split.pay > 0n) {
@@ -1342,33 +1420,52 @@ export function create1984Service(deps) {
         payment = await waitPayment(address, paid.txid, split.pay);
       }
       return queue(async () => {
-        const out = applyDexBuy(
+        const quote = describeSwap({ dex: readDex(state), from, to, paySompi: sompi, oracle: usd });
+        let out = applyDexBuy(
           state,
           { address, from: "kas", to: "poc", payment, storedSompi: split.stored },
           deps.now()
         );
+        if (to === "fiat") {
+          out = applyFiatSwap(
+            out.state,
+            { address, from: "poc", to: "fiat", cents: BigInt(out.result.out), prepaidCents: BigInt(out.result.out) },
+            deps.now()
+          );
+        }
         state = out.state;
         deps.save(state);
-        return { status: 200, body: out.result };
+        return { status: 200, body: { ...out.result, quote } };
       });
     }
-    if (from === "poc" && to === "kas") {
+
+    if ((from === "poc" || from === "fiat") && to === "kas") {
       let cents = optionalCents({ ...body, from: "poc" });
       if (cents <= 0n && body.amount) cents = parseDollars(body.amount);
+      if (wantRaw) cents = quotePayForOut(readDex(state).cents, readDex(state).sompi, parseTkas(wantRaw));
       if (cents <= 0n) throw new Error("Type a K Dollar amount above zero.");
-      const settled = await settleClassroomCents(address, body, cents);
+      let settled = null;
+      if (from === "poc") settled = await settleClassroomCents(address, body, cents);
       return queue(async () => {
+        const quote = describeSwap({ dex: readDex(state), from, to, payCents: cents, oracle: usd });
+        let book = state;
+        let prepaid = settled && settled.prepaidCents;
+        if (from === "fiat") {
+          const hop = applyFiatSwap(book, { address, from: "fiat", to: "poc", cents }, deps.now());
+          book = hop.state;
+          prepaid = cents;
+        }
         const out = applyDexBuy(
-          state,
-          { address, from: "poc", to: "kas", cents, prepaidCents: settled && settled.prepaidCents },
+          book,
+          { address, from: "poc", to: "kas", cents, prepaidCents: prepaid },
           deps.now()
         );
         state = out.state;
         deps.save(state);
-        return { status: 200, body: out.result };
+        return { status: 200, body: { ...out.result, quote } };
       });
     }
-    throw new Error("The pool buys tKAS or K Dollar. Pick one side against the other.");
+    throw new Error("The Shorless DEX swaps tKAS, K Dollar, and classroom euro.");
   }
 
   async function transferPool(address, body) {
@@ -1656,6 +1753,15 @@ export function create1984Service(deps) {
           const raw = query.get("address") || "";
           const who = raw ? assertTestnet(raw) : "";
           return { status: 200, body: { ok: true, ...publicDex(state, who) } };
+        }
+        if (method === "GET" && pathname === "/api/1984/pool/quote") {
+          return await quotePool({
+            from: query.get("from"),
+            to: query.get("to"),
+            kas: query.get("kas") || query.get("amount"),
+            dollar: query.get("dollar"),
+            want: query.get("want"),
+          });
         }
         if (method === "GET" && pathname === "/api/1984/hunts") {
           const raw = query.get("address") || "";

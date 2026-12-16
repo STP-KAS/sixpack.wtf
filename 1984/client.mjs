@@ -18,6 +18,7 @@ import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
 import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=19";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
+import { describeSwap, sideOf, sideName } from "./dex-pool.mjs?v=2";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -538,6 +539,9 @@ function paintChrome() {
     (state.account && BigInt(state.account.poolKas || 0) > 0n
       ? '<p class="bal-line"><span class="bal-k">Stored tKAS:</span> ' + esc(formatTkas(state.account.poolKas)) + "</p>"
       : "") +
+    (state.account && BigInt(state.account.fiat || 0) > 0n
+      ? '<p class="bal-line"><span class="bal-k">EUR classroom:</span> ' + esc(formatCents(state.account.fiat)) + "</p>"
+      : "") +
     payingAddressHtml() +
     '<p class="bal-line"><span class="bal-k">Domain:</span> ' + esc(chosen ? chosen + ".kas" : "none") + "</p>" +
     domainBtn +
@@ -553,7 +557,7 @@ function paintChrome() {
     ["layer", "Layer"],
     ["kachat", "Kachat"],
     ["vault", "Vault"],
-    ["pool", "Pool"],
+    ["pool", "Shorless DEX"],
     ["groceries", "Market"],
     ["hunt", "Hunt"],
     ["bank", "Bank"],
@@ -3017,7 +3021,7 @@ function paintBank() {
       kusdNote +
       '<button type="button" class="rails-open" data-rails>What are the rails?</button>' +
       '<button type="button" class="clerk-books" data-clerk="books">The books</button>' +
-      '<button type="button" id="bank-pool">Pool</button>' +
+      '<button type="button" id="bank-pool">Shorless DEX</button>' +
       '<button type="button" id="bank-vault">Shorless vault</button>' +
       statusLine() +
       '<p class="fine">' + esc(payKind("bank")) + "</p>" +
@@ -5429,9 +5433,9 @@ function paintVault() {
     "<p><strong>What.</strong> A note on this square ledger, with a rule for who may read it and when. The labels are a note, an NDA, an enterprise file, or other. Those names are for this classroom. A real NDA, a real enterprise secret, and an intelligence file do not belong here. This page shows the note only to the owner, and to a listed reader after the open time. The note sits in this square's book. It is not encrypted, so this desk can read it. It is not a worldwide vault.</p>" +
     "<p><strong>How.</strong> Write a title and a note. List the kaspatest addresses that may read it, one on each line. Leave that list empty and only this address can read it. An open time can wait. This page checks the list and the time. Mark the rule as this page, or mark it covenant-shaped. A covenant mark is a label. No covenant is deployed. Seal keeps the note and the rule. After that they stay.</p>" +
     "<p><strong>Why.</strong> So a funded address can try a rule for a note on Testnet 10. The chain does not hold the note, and it does not enforce the rule.</p>" +
-    "<p><strong>The three things.</strong> This Shorless vault holds notes. The classroom pool stores tKAS and K Dollar. The bank locks already-held tKAS at the live quote. Highly theoretical. There is no real dollar.</p>" +
+    "<p><strong>The three things.</strong> This Shorless vault holds notes. The Shorless DEX stores tKAS and K Dollar and quotes every swap. The bank locks already-held tKAS at the live quote. Highly theoretical. There is no real dollar.</p>" +
     '<p class="mint-cap-note">This wallet follows <a href="https://shorless.com/how-it-works/" target="_blank" rel="noopener">Shorless</a>: hash-based keys, never a seed on this page.</p>' +
-    '<button type="button" id="vault-pool">Open the pool</button>' +
+    '<button type="button" id="vault-pool">Open the Shorless DEX</button>' +
     '<label class="mint-line"><span>Label</span><select id="vault-purpose"' + lock + '>' +
     '<option value="note"' + picked("note", purpose) + ">Note</option>" +
     '<option value="nda"' + picked("nda", purpose) + ">NDA</option>" +
@@ -5540,7 +5544,10 @@ async function sealVault() {
 let poolKasDraft = "5";
 let poolDolDraft = "1.00";
 let poolBuyDraft = "1";
+let poolWantDraft = "5.00";
 let poolBuyFrom = "kas";
+let poolBuyTo = "poc";
+let poolQuoteMode = "want";
 let poolToDraft = "";
 let poolShareDraft = "";
 let poolKind = "shares";
@@ -5553,54 +5560,69 @@ function poolBook() {
 }
 
 function paintPoolPreview() {
-  const line = document.getElementById("pool-buy-preview");
-  if (!line) return;
+  const el = document.getElementById("pool-quote");
+  if (!el) return;
   const dex = poolBook();
   try {
-    const fromKas = poolBuyFrom === "kas";
-    if (fromKas) {
-      const sompi = parseTkas(fieldValue("pool-buy-amt") || poolBuyDraft);
-      const x = BigInt(dex.sompi || 0);
-      const y = BigInt(dex.cents || 0);
-      if (x <= 0n || y <= 0n) {
-        line.textContent = "The pool is empty. Put tKAS and K Dollar first.";
-        return;
-      }
-      const out = (y * sompi) / (x + sompi);
-      line.textContent = formatTkas(sompi) + " tKAS becomes about " + formatCents(out) + " K Dollar from this pool.";
+    const from = sideOf(poolBuyFrom);
+    const to = sideOf(poolBuyTo);
+    const args = { dex, from, to, oracle: state.oracle };
+    if (poolQuoteMode === "want") {
+      const raw = fieldValue("pool-want-amt") || poolWantDraft;
+      if (to === "kas") args.wantSompi = parseTkas(raw);
+      else args.wantCents = parseDollars(raw);
     } else {
-      const cents = parseDollars(fieldValue("pool-buy-amt") || poolBuyDraft);
-      const x = BigInt(dex.sompi || 0);
-      const y = BigInt(dex.cents || 0);
-      if (x <= 0n || y <= 0n) {
-        line.textContent = "The pool is empty. Put tKAS and K Dollar first.";
-        return;
-      }
-      const out = (x * cents) / (y + cents);
-      line.textContent = formatCents(cents) + " K Dollar becomes about " + formatTkas(out) + " stored tKAS.";
+      const raw = fieldValue("pool-buy-amt") || poolBuyDraft;
+      if (from === "kas") args.paySompi = parseTkas(raw);
+      else args.payCents = parseDollars(raw);
+    }
+    const q = describeSwap(args);
+    el.innerHTML =
+      "<p><strong>YOU PAY</strong> " + esc(q.payLabel) + "</p>" +
+      "<p><strong>YOU RECEIVE</strong> " + esc(q.receiveLabel) + "</p>" +
+      "<p><strong>FIAT FACE</strong> " + esc(q.fiatFace) + "</p>" +
+      "<p>" + esc(q.slipLabel) + "</p>" +
+      '<p class="fine">' + esc(q.chainFee) + "</p>";
+    const payBox = document.getElementById("pool-buy-amt");
+    const wantBox = document.getElementById("pool-want-amt");
+    if (poolQuoteMode === "want" && payBox && document.activeElement !== payBox) {
+      poolBuyDraft = from === "kas" ? formatTkas(q.paySompi) : formatCents(q.payCents);
+      payBox.value = poolBuyDraft;
+    }
+    if (poolQuoteMode === "pay" && wantBox && document.activeElement !== wantBox) {
+      poolWantDraft = to === "kas" ? formatTkas(q.receiveSompi) : formatCents(q.receiveCents);
+      wantBox.value = poolWantDraft;
     }
   } catch (err) {
-    line.textContent = err.message || "Type an amount.";
+    el.textContent = err.message || "Type an amount.";
   }
+}
+
+function sideOption(id, picked) {
+  return '<option value="' + id + '"' + (picked === id ? " selected" : "") + ">" + esc(sideName(id)) + "</option>";
 }
 
 function paintPool() {
   const dex = poolBook();
   const stored = state.account ? formatTkas(state.account.poolKas || 0) : "0";
   const poc = state.account ? formatCents(state.account.poc || 0) : "0.00";
-  const fromKas = poolBuyFrom === "kas";
-  const buyPay = fromKas ? "tKAS" : "K Dollar";
-  const buyGet = fromKas ? "K Dollar" : "tKAS";
+  const fiat = state.account ? formatCents(state.account.fiat || 0) : "0.00";
+  poolBuyFrom = sideOf(poolBuyFrom);
+  poolBuyTo = sideOf(poolBuyTo);
+  if (poolBuyFrom === poolBuyTo) poolBuyTo = poolBuyFrom === "kas" ? "poc" : "kas";
+  const from = poolBuyFrom;
+  const to = poolBuyTo;
+  const buyGet = sideName(to);
   panel.innerHTML =
-    '<div class="stall-head"><h2>Pool</h2>' + placeActs('<button type="button" id="pool-close">Close</button>') + "</div>" +
+    '<div class="stall-head"><h2>Shorless DEX</h2>' + placeActs('<button type="button" id="pool-close">Close</button>') + "</div>" +
     shorlessGateHtml() +
-    "<p><strong>The three things.</strong> This pool stores tKAS and classroom K Dollar. The Shorless vault holds notes. The bank locks already-held tKAS at the live quote. Highly theoretical. There is no real dollar. This is not Kaspa Dollar.</p>" +
-    '<p class="fine">' + esc(dex.note || "Classroom pool.") + "</p>" +
+    "<p><strong>The three things.</strong> This Shorless DEX stores tKAS and classroom K Dollar. The Shorless vault holds notes. The bank locks already-held tKAS at the live quote. Every swap shows exact YOU PAY and YOU RECEIVE. Classroom euro is 1:1 with K Dollar, near instant. Highly theoretical. There is no real dollar. This is not Kaspa Dollar.</p>" +
+    '<p class="fine">' + esc(dex.note || "Shorless DEX.") + "</p>" +
     '<div class="swap-bals">' +
     '<div class="swap-bal"><span>Pool tKAS</span><strong>' + esc(formatTkas(dex.sompi || 0)) + "</strong><small>" + esc(dex.holders || 0) + " holders</small></div>" +
     '<div class="swap-bal"><span>Pool K Dollar</span><strong>' + esc(formatCents(dex.cents || 0)) + "</strong><small>shares " + esc(dex.shares || "0") + "</small></div>" +
     '<div class="swap-bal"><span>Your shares</span><strong>' + esc(dex.mine || "0") + "</strong><small>stored tKAS " + esc(stored) + "</small></div>" +
-    '<div class="swap-bal"><span>Your K Dollar</span><strong>' + esc(poc) + "</strong><small>book on this address</small></div>" +
+    '<div class="swap-bal"><span>Your K Dollar</span><strong>' + esc(poc) + "</strong><small>EUR classroom " + esc(fiat) + "</small></div>" +
     "</div>" +
     '<div class="kw-row"><button type="button" id="pool-vault">Shorless vault</button><button type="button" id="pool-bank">Bank lock</button></div>' +
     "<h3>Put</h3>" +
@@ -5608,18 +5630,21 @@ function paintPool() {
     '<label class="mint-line"><span>tKAS</span><input id="pool-kas" inputmode="decimal" autocomplete="off" value="' + esc(poolKasDraft) + '"></label>' +
     '<label class="mint-line"><span>K Dollar</span><input id="pool-dollar" inputmode="decimal" autocomplete="off" value="' + esc(poolDolDraft) + '"></label>' +
     '<button type="button" id="pool-put">Put into the pool</button>' +
-    "<h3>Buy</h3>" +
-    "<p class=\"fine\">Buy K Dollar or Kaspa directly from this pool. Pool K Dollar is a classroom book, not a SquarePeg lock.</p>" +
-    '<div class="dex-box"><div class="dex-box-top"><span>You pay</span><span>' + esc(buyPay) + "</span></div>" +
+    "<h3>Swap</h3>" +
+    "<p class=\"fine\">tKAS against K Dollar in this pool. Classroom euro is 1:1 with K Dollar on this till, near instant. Type what you want, or type what you pay. The other side fills. Not a SquarePeg lock. Not Kaspa Dollar.</p>" +
+    '<div class="dex-box"><div class="dex-box-top"><span>You pay</span><span>' + esc(sideName(from)) + "</span></div>" +
     '<div class="dex-row"><input id="pool-buy-amt" class="dex-amt" inputmode="decimal" autocomplete="off" value="' + esc(poolBuyDraft) + '">' +
     '<select id="pool-buy-from" class="dex-token">' +
-    '<option value="kas"' + (fromKas ? " selected" : "") + ">tKAS</option>" +
-    '<option value="poc"' + (fromKas ? "" : " selected") + ">K Dollar</option>" +
+    sideOption("kas", from) + sideOption("poc", from) + sideOption("fiat", from) +
     "</select></div></div>" +
     '<button type="button" id="pool-buy-flip" class="dex-flip" aria-label="Flip">↓</button>' +
-    '<div class="dex-box"><div class="dex-box-top"><span>You receive</span><span>' + esc(buyGet) + "</span></div>" +
-    '<p class="swap-preview dex-out" id="pool-buy-preview"></p></div>' +
-    '<button type="button" id="pool-buy">Buy ' + esc(buyGet) + "</button>" +
+    '<div class="dex-box"><div class="dex-box-top"><span>You want / you receive</span><span>' + esc(buyGet) + "</span></div>" +
+    '<div class="dex-row"><input id="pool-want-amt" class="dex-amt" inputmode="decimal" autocomplete="off" value="' + esc(poolWantDraft) + '">' +
+    '<select id="pool-buy-to" class="dex-token">' +
+    sideOption("poc", to) + sideOption("kas", to) + sideOption("fiat", to) +
+    "</select></div>" +
+    '<div class="swap-preview dex-out" id="pool-quote"></div></div>' +
+    '<button type="button" id="pool-buy">Swap</button>' +
     "<h3>Transfer</h3>" +
     "<p class=\"fine\">Move shares, stored tKAS, or K Dollar to another kaspatest address. Paste a kaspatest: URI. Never a seed.</p>" +
     '<label class="mint-line"><span>To</span><input id="pool-to" spellcheck="false" autocomplete="off" value="' + esc(poolToDraft) + '" placeholder="kaspatest:"></label>' +
@@ -5649,17 +5674,36 @@ function paintPool() {
   if (put) put.onclick = () => runPoolPut();
   const buyAmt = document.getElementById("pool-buy-amt");
   if (buyAmt) buyAmt.addEventListener("input", () => {
+    poolQuoteMode = "pay";
     poolBuyDraft = fieldValue("pool-buy-amt");
+    paintPoolPreview();
+  });
+  const wantAmt = document.getElementById("pool-want-amt");
+  if (wantAmt) wantAmt.addEventListener("input", () => {
+    poolQuoteMode = "want";
+    poolWantDraft = fieldValue("pool-want-amt");
     paintPoolPreview();
   });
   const buyFrom = document.getElementById("pool-buy-from");
   if (buyFrom) buyFrom.onchange = () => {
-    poolBuyFrom = buyFrom.value === "poc" ? "poc" : "kas";
+    poolBuyFrom = sideOf(buyFrom.value);
+    if (poolBuyFrom === poolBuyTo) poolBuyTo = poolBuyFrom === "kas" ? "poc" : "kas";
+    paintPool();
+  };
+  const buyTo = document.getElementById("pool-buy-to");
+  if (buyTo) buyTo.onchange = () => {
+    poolBuyTo = sideOf(buyTo.value);
+    if (poolBuyFrom === poolBuyTo) poolBuyFrom = poolBuyTo === "kas" ? "poc" : "kas";
     paintPool();
   };
   const flip = document.getElementById("pool-buy-flip");
   if (flip) flip.onclick = () => {
-    poolBuyFrom = poolBuyFrom === "kas" ? "poc" : "kas";
+    const prev = poolBuyFrom;
+    poolBuyFrom = poolBuyTo;
+    poolBuyTo = prev;
+    const pay = poolBuyDraft;
+    poolBuyDraft = poolWantDraft;
+    poolWantDraft = pay;
     paintPool();
   };
   const buy = document.getElementById("pool-buy");
@@ -5730,23 +5774,32 @@ async function runPoolPut() {
 async function runPoolBuy() {
   if (!requireId() || poolBusy) return;
   poolBuyDraft = fieldValue("pool-buy-amt");
+  poolWantDraft = fieldValue("pool-want-amt");
   poolBusy = true;
   try {
-    const from = poolBuyFrom === "poc" ? "poc" : "kas";
-    const to = from === "kas" ? "poc" : "kas";
-    const payload = from === "kas"
-      ? { from, to, kas: poolBuyDraft, amount: poolBuyDraft }
-      : { from, to, dollar: poolBuyDraft, amount: poolBuyDraft };
+    const from = sideOf(poolBuyFrom);
+    const to = sideOf(poolBuyTo);
+    const payload = { from, to };
+    if (poolQuoteMode === "want") payload.want = poolWantDraft;
+    else if (from === "kas") {
+      payload.kas = poolBuyDraft;
+      payload.amount = poolBuyDraft;
+    } else {
+      payload.dollar = poolBuyDraft;
+      payload.amount = poolBuyDraft;
+    }
     const body = await post("/api/1984/guest/pool/buy", payload, 90000);
     if (!body.ok) {
-      say(body.error || "The buy did not land.", true);
+      say(body.error || "The swap did not land.", true);
       return;
     }
-    takePoolResult(body, from === "kas"
-      ? "Bought classroom K Dollar from the pool. Not Kaspa Dollar."
-      : "Bought classroom tKAS from the pool. Stored on this address.");
+    const quote = body.quote;
+    const line = quote && quote.payLabel
+      ? "YOU PAY " + quote.payLabel + ". YOU RECEIVE " + quote.receiveLabel + ". Not Kaspa Dollar."
+      : "Swapped on the Shorless DEX. Not Kaspa Dollar.";
+    takePoolResult(body, line);
   } catch (err) {
-    say((err && err.message) || "The buy did not land.", true);
+    say((err && err.message) || "The swap did not land.", true);
   } finally {
     poolBusy = false;
   }

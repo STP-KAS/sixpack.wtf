@@ -57,7 +57,7 @@ import { chainPublic } from "./peg-book.mjs";
 import { accountNames } from "./layer.mjs";
 import { publicSeal } from "./seal.mjs";
 import { SHOPS, huntById, itemBySku, shopById } from "./world.mjs";
-import { mintedShares, publicDex, quoteBuy, quoteTake, readDex } from "./dex-pool.mjs";
+import { mintedShares, publicDex, quoteBuy, quoteTake, readDex, sideOf } from "./dex-pool.mjs";
 
 export { publicDex } from "./dex-pool.mjs";
 
@@ -118,6 +118,7 @@ function ensure(state, address) {
       seq: "0",
       poolKas: "0",
       poolShares: "0",
+      fiat: "0",
     };
   }
   settleRails(state.accounts[key]);
@@ -259,6 +260,7 @@ export function publicAccount(state, address) {
     seq: "0",
     poolKas: "0",
     poolShares: "0",
+    fiat: "0",
   };
   const receipts = state.receipts.filter((row) => row.address.toLowerCase() === clean.toLowerCase()).slice(-12);
   const locks = splitLock(base);
@@ -292,6 +294,7 @@ export function publicAccount(state, address) {
     receipts,
     poolKas: String(bi(base.poolKas)),
     poolShares: String(readDex(state).holders[clean.toLowerCase()] || base.poolShares || "0"),
+    fiat: String(bi(base.fiat)),
   };
 }
 
@@ -2094,6 +2097,49 @@ export function applyDexTake(state, input, now) {
       dex: publicDex(next, address),
       sompi: String(got.sompi),
       cents: String(got.cents),
+    },
+  };
+}
+
+export function applyFiatSwap(state, input, now) {
+  const address = assertTestnet(input.address);
+  const from = sideOf(input.from);
+  const to = sideOf(input.to);
+  const cents = bi(input.cents);
+  if (cents <= 0n) throw new Error("Type an amount above zero.");
+  if (!((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc"))) {
+    throw new Error("Classroom euro is 1:1 with K Dollar.");
+  }
+  const next = clone(state);
+  const account = ensure(next, address);
+  if (from === "poc") {
+    const prepaid = bi(input.prepaidCents);
+    if (prepaid > cents) throw new Error("The prepaid K Dollar is larger than this swap.");
+    const due = cents - prepaid;
+    if (due > 0n) takeToken(account, "poc", due);
+    account.fiat = String(bi(account.fiat) + cents);
+  } else {
+    if (bi(account.fiat) < cents) throw new Error("Not enough classroom euro.");
+    account.fiat = String(bi(account.fiat) - cents);
+    creditToken(account, "poc", cents);
+  }
+  const receipt = pushReceipt(next, account, {
+    at: now,
+    kind: "dex-fiat",
+    rail: "poc",
+    cents,
+    sompi: 0n,
+    note: "Classroom euro is 1:1 with K Dollar. Near instant. Not FX. There is no real euro. Not Kaspa Dollar.",
+  });
+  return {
+    state: next,
+    result: {
+      ok: true,
+      receipt,
+      account: publicAccount(next, address),
+      dex: publicDex(next, address),
+      out: String(cents),
+      instant: true,
     },
   };
 }

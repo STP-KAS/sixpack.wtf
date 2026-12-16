@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isqrt, mintedShares, publicDex, quoteBuy, quoteTake } from "./dex-pool.mjs";
+import { describeSwap, isqrt, mintedShares, publicDex, quoteBuy, quotePayForOut, quoteTake } from "./dex-pool.mjs";
 import {
   applyDexBuy,
   applyDexPut,
   applyDexTake,
   applyDexTransfer,
+  applyFiatSwap,
   applyPractice,
   freshState,
 } from "./ledger.mjs";
@@ -47,6 +48,53 @@ test("a buy of K Dollar takes tKAS and returns cents from the constant product",
   assert.ok(back < 1n * SOMPI);
 });
 
+test("want 5.00 K Dollar names the exact tKAS cost so receive meets the want", () => {
+  const x = 20n * SOMPI;
+  const y = 2000n;
+  const want = 500n;
+  const dx = quotePayForOut(x, y, want);
+  assert.equal(dx, (want * x + (y - want) - 1n) / (y - want));
+  const got = quoteBuy(x, y, dx);
+  assert.ok(got >= want);
+  assert.throws(() => quotePayForOut(x, y, 2000n), /cannot fill that amount/);
+  const quote = describeSwap({
+    dex: { sompi: String(x), cents: String(y) },
+    from: "kas",
+    to: "poc",
+    wantCents: want,
+    oracle: 0.0216,
+  });
+  assert.match(quote.payLabel, /tKAS/);
+  assert.match(quote.receiveLabel, /K Dollar/);
+  assert.match(quote.fiatFace, /EUR classroom/);
+  assert.ok(quote.lines.some((line) => line.startsWith("YOU PAY ")));
+  assert.ok(quote.lines.some((line) => line.startsWith("YOU RECEIVE ")));
+  assert.equal(BigInt(quote.paySompi), dx);
+  assert.ok(BigInt(quote.receiveCents) >= want);
+});
+
+test("classroom euro is 1:1 with K Dollar and near instant", () => {
+  const quote = describeSwap({
+    dex: { sompi: "0", cents: "0" },
+    from: "poc",
+    to: "fiat",
+    payCents: 500n,
+  });
+  assert.equal(quote.payCents, "500");
+  assert.equal(quote.receiveCents, "500");
+  assert.equal(quote.instant, true);
+  assert.match(quote.chainFee, /No chain fee/);
+  let state = applyPractice(freshState(), { address: A }, NOW).state;
+  const before = BigInt(state.accounts[A.toLowerCase()].poc);
+  const swapped = applyFiatSwap(state, { address: A, from: "poc", to: "fiat", cents: 100n }, NOW);
+  assert.equal(swapped.result.account.fiat, "100");
+  assert.equal(swapped.result.account.poc, String(before - 100n));
+  const back = applyFiatSwap(swapped.state, { address: A, from: "fiat", to: "poc", cents: 100n }, NOW);
+  assert.equal(back.result.account.fiat, "0");
+  assert.equal(back.result.account.poc, String(before));
+  assert.equal(back.result.instant, true);
+});
+
 test("guests put, buy K Dollar, transfer shares, and take", () => {
   let state = applyPractice(freshState(), { address: A }, NOW).state;
   state = applyDexPut(state, { address: A, payment: pay(20n * SOMPI, 1), cents: 2000n }, NOW).state;
@@ -83,7 +131,7 @@ test("buying Kaspa stores tKAS on the address and transferring it moves the slee
 
 test("the guest pool routes put both sides then buy K Dollar", async () => {
   let state = null;
-  const txid = "ab".repeat(32);
+  const pays = [];
   const svc = create1984Service({
     squareOpen: true,
     load: () => state || freshState(),
@@ -94,15 +142,17 @@ test("the guest pool routes put both sides then buy K Dollar", async () => {
       const u = String(url);
       if (u.includes("info/price")) return { ok: true, json: async () => ({ price: 0.05 }) };
       if (u.includes("/transactions/")) {
+        const id = (u.split("/transactions/")[1] || "").split("?")[0] || (pays[pays.length - 1] && pays[pays.length - 1].txid);
+        const row = pays.find((p) => p.txid === id) || pays[pays.length - 1] || { txid: id, sompi: 20n * SOMPI };
         return {
           ok: true,
           status: 200,
           json: async () => ({
             subnetwork_id: "0000000000000000000000000000000000000000",
-            transaction_id: txid,
+            transaction_id: row.txid,
             is_accepted: true,
-            inputs: [{ previous_outpoint_address: A, previous_outpoint_amount: 20n * SOMPI }],
-            outputs: [{ script_public_key_address: "kaspatest:qzffl5xy9np46gkttyuftqnv2w04pr8g3wsp7c3vv8se3txtelx6q7c0v0ldx", amount: 20n * SOMPI }],
+            inputs: [{ previous_outpoint_address: A, previous_outpoint_amount: row.sompi }],
+            outputs: [{ script_public_key_address: "kaspatest:qzffl5xy9np46gkttyuftqnv2w04pr8g3wsp7c3vv8se3txtelx6q7c0v0ldx", amount: row.sompi }],
           }),
         };
       }
@@ -115,7 +165,9 @@ test("the guest pool routes put both sides then buy K Dollar", async () => {
         if (token !== "good" || address !== A) throw new Error("This test tab does not match that address.");
         return { key: "22".repeat(32), address };
       },
-      async pay() {
+      async pay({ sompi }) {
+        const txid = (pays.length + 10).toString(16).padStart(64, "ab");
+        pays.push({ txid, sompi: BigInt(sompi) });
         return { txid };
       },
     },
@@ -144,4 +196,31 @@ test("the guest pool routes put both sides then buy K Dollar", async () => {
   assert.equal(got.status, 200);
   assert.equal(got.body.sompi, String(20n * SOMPI));
   assert.equal(got.body.cents, "2000");
+  const quoted = await svc.handle({
+    method: "GET",
+    pathname: "/api/1984/pool/quote",
+    query: new URLSearchParams("from=kas&to=poc&want=5.00"),
+    body: {},
+    ip: "127.0.0.1",
+  });
+  assert.equal(quoted.status, 200, quoted.body && quoted.body.error);
+  assert.match(quoted.body.payLabel, /tKAS/);
+  assert.match(quoted.body.receiveLabel, /K Dollar/);
+  assert.ok(BigInt(quoted.body.receiveCents) >= 500n);
+  const wanted = await post("/api/1984/guest/pool/buy", { from: "kas", to: "poc", want: "5.00" });
+  assert.equal(wanted.status, 200, wanted.body && wanted.body.error);
+  assert.ok(BigInt(wanted.body.out) >= 500n);
+  assert.ok(wanted.body.quote && wanted.body.quote.payLabel);
+  const pair = await Promise.all([
+    post("/api/1984/guest/pool/buy", { from: "kas", to: "poc", want: "1.00" }),
+    post("/api/1984/guest/pool/buy", { from: "kas", to: "poc", want: "1.00" }),
+  ]);
+  for (const row of pair) {
+    assert.equal(row.status, 200, row.body && row.body.error);
+    assert.ok(BigInt(row.body.out) >= 100n);
+  }
+  const fiat = await post("/api/1984/guest/pool/buy", { from: "poc", to: "fiat", dollar: "1.00" });
+  assert.equal(fiat.status, 200, fiat.body && fiat.body.error);
+  assert.equal(fiat.body.account.fiat, "100");
+  assert.equal(fiat.body.instant, true);
 });

@@ -1,11 +1,38 @@
-/** Classroom incremental DEX. tKAS and K Dollar sit in one pool.
- * Constant product. Highly theoretical. Not a market. Not Kaspa Dollar.
+/** Classroom Shorless DEX. Vault and pool together.
+ * tKAS and K Dollar sit in one constant-product book.
+ * Classroom euro is 1:1 with K Dollar on this till.
+ * Highly theoretical. Not a market. Not Kaspa Dollar.
  * There is no real dollar.
  */
 
-export const DEX_NOTE =
-  "Classroom pool. tKAS and K Dollar sit in this book. You can put, buy either side, transfer shares, and take them back. Constant product. Not a market. Not Kaspa Dollar. There is no real dollar.";
+import {
+  centsForSompi,
+  formatCents,
+  formatTkas,
+  sompiForCents,
+} from "./money.mjs";
 
+export const DEX_NOTE =
+  "Shorless DEX. Vault and pool together. tKAS and classroom K Dollar sit in one constant-product book. Classroom euro is 1:1 with K Dollar on this till, near instant. Every swap shows exact YOU PAY and YOU RECEIVE. Not a market. Not Kaspa Dollar. There is no real dollar.";
+
+export const CHAIN_FEE_NOTE =
+  "Miner fee is extra tKAS at 87 times the Testnet-10 rate when this tab sends tKAS. Stored tKAS, classroom K Dollar, and classroom euro have no chain fee.";
+
+export function sideOf(id) {
+  const s = String(id || "").toLowerCase().trim();
+  if (s === "kas" || s === "tkas" || s === "t-kas") return "kas";
+  if (s === "poc" || s === "kdollar" || s === "k-dollar" || s === "kd" || s === "kaspa-dollar") return "poc";
+  if (s === "fiat" || s === "eur" || s === "euro") return "fiat";
+  return s;
+}
+
+export function sideName(id) {
+  const s = sideOf(id);
+  if (s === "kas") return "tKAS";
+  if (s === "poc") return "K Dollar";
+  if (s === "fiat") return "EUR classroom";
+  return s;
+}
 export function emptyDex() {
   return { sompi: "0", cents: "0", shares: "0", holders: {} };
 }
@@ -75,6 +102,153 @@ export function quoteBuy(reserveIn, reserveOut, amountIn) {
   if (out <= 0n) throw new Error("That buy is too small for this pool.");
   if (out >= y) throw new Error("The pool cannot fill that buy.");
   return out;
+}
+
+/** Reverse quote. dx = ceil(out * x / (y - out)) so quoteBuy >= want. */
+export function quotePayForOut(reserveIn, reserveOut, wantOut) {
+  const x = BigInt(reserveIn || 0);
+  const y = BigInt(reserveOut || 0);
+  const want = BigInt(wantOut || 0);
+  if (want <= 0n) throw new Error("Type an amount above zero.");
+  if (x <= 0n || y <= 0n) throw new Error("The pool is empty. Put tKAS and K Dollar first.");
+  if (want >= y) throw new Error("The pool cannot fill that amount.");
+  const den = y - want;
+  const dx = (want * x + den - 1n) / den;
+  if (dx <= 0n) throw new Error("That amount is too small for this pool.");
+  const got = (y * dx) / (x + dx);
+  if (got < want) throw new Error("The pool cannot fill that amount.");
+  return dx;
+}
+
+function unitLabel(side, sompi, cents) {
+  if (side === "kas") return formatTkas(sompi) + " tKAS";
+  if (side === "fiat") return formatCents(cents) + " EUR classroom";
+  return formatCents(cents) + " K Dollar";
+}
+
+function packQuote({ from, to, paySompi, payCents, receiveSompi, receiveCents, oracle, instant }) {
+  const payLabel = unitLabel(from, paySompi, payCents);
+  const getLabel = to === "kas" ? formatTkas(receiveSompi) + " stored tKAS" : unitLabel(to, receiveSompi, receiveCents);
+  const faceCents = receiveCents > 0n ? receiveCents : payCents;
+  const fiatFace = formatCents(faceCents) + " EUR classroom (1:1 with K Dollar. Not FX. There is no real euro.)";
+  let spotSompi = 0n;
+  let spotCents = 0n;
+  let slipSompi = 0n;
+  let slipLabel = "Live price is not in yet, so the bank-lock comparison is not known.";
+  const dollarOut = to === "kas" ? 0n : receiveCents;
+  if (oracle && paySompi > 0n && dollarOut > 0n) {
+    spotSompi = sompiForCents(dollarOut, oracle);
+    spotCents = centsForSompi(paySompi, oracle);
+    slipSompi = paySompi - spotSompi;
+    const abs = slipSompi < 0n ? -slipSompi : slipSompi;
+    if (slipSompi > 0n) slipLabel = "This pool asks " + formatTkas(abs) + " extra tKAS vs the bank lock for that K Dollar.";
+    else if (slipSompi < 0n) slipLabel = "This pool asks " + formatTkas(abs) + " tKAS less than the bank lock for that K Dollar.";
+    else slipLabel = "This pool matches the bank lock for that K Dollar.";
+  } else if (oracle && paySompi > 0n) {
+    spotCents = centsForSompi(paySompi, oracle);
+    slipLabel = "Bank lock would invoice " + formatCents(spotCents) + " K Dollar for that tKAS at $" + Number(oracle).toFixed(4) + ".";
+  } else if (oracle && dollarOut > 0n) {
+    spotSompi = sompiForCents(dollarOut, oracle);
+    slipLabel = "Bank lock would take " + formatTkas(spotSompi) + " tKAS for that K Dollar at $" + Number(oracle).toFixed(4) + ".";
+  }
+  const feeNote = from === "kas" ? CHAIN_FEE_NOTE : "No chain fee. This book move is near instant.";
+  const lines = [
+    "YOU PAY " + payLabel + ".",
+    "YOU RECEIVE " + getLabel + ".",
+    "FIAT FACE " + fiatFace,
+    slipLabel,
+    feeNote,
+  ];
+  return {
+    from,
+    to,
+    paySompi: String(paySompi),
+    payCents: String(payCents),
+    receiveSompi: String(receiveSompi),
+    receiveCents: String(receiveCents),
+    payLabel,
+    receiveLabel: getLabel,
+    fiatFace,
+    fiatCents: String(faceCents),
+    spotSompi: String(spotSompi),
+    spotCents: String(spotCents),
+    slipSompi: String(slipSompi),
+    slipLabel,
+    chainFee: feeNote,
+    instant: !!instant,
+    lines,
+  };
+}
+
+/** Exact YOU PAY / YOU RECEIVE for tKAS, K Dollar, and classroom euro. */
+export function describeSwap(input) {
+  const from = sideOf(input.from || "kas");
+  const to = sideOf(input.to || "poc");
+  if (from === to) throw new Error("Pick two different sides.");
+  if (!["kas", "poc", "fiat"].includes(from) || !["kas", "poc", "fiat"].includes(to)) {
+    throw new Error("The Shorless DEX swaps tKAS, K Dollar, and classroom euro.");
+  }
+  const paySompi = BigInt(input.paySompi || 0);
+  const payCents = BigInt(input.payCents || 0);
+  const wantSompi = BigInt(input.wantSompi || 0);
+  const wantCents = BigInt(input.wantCents || 0);
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const dex = input.dex || {};
+
+  if ((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc")) {
+    const cents = wantCents > 0n ? wantCents : payCents;
+    if (cents <= 0n) throw new Error("Type an amount above zero.");
+    return packQuote({
+      from,
+      to,
+      paySompi: 0n,
+      payCents: cents,
+      receiveSompi: 0n,
+      receiveCents: cents,
+      oracle,
+      instant: true,
+    });
+  }
+
+  const x = BigInt(dex.sompi || 0);
+  const y = BigInt(dex.cents || 0);
+  if (x <= 0n || y <= 0n) throw new Error("The pool is empty. Put tKAS and K Dollar first.");
+
+  let inSompi = 0n;
+  let inCents = 0n;
+  let outSompi = 0n;
+  let outCents = 0n;
+  if (from === "kas" && (to === "poc" || to === "fiat")) {
+    if (wantCents > 0n) {
+      inSompi = quotePayForOut(x, y, wantCents);
+      outCents = quoteBuy(x, y, inSompi);
+    } else {
+      if (paySompi <= 0n) throw new Error("Type a tKAS amount above zero.");
+      inSompi = paySompi;
+      outCents = quoteBuy(x, y, inSompi);
+    }
+  } else if ((from === "poc" || from === "fiat") && to === "kas") {
+    if (wantSompi > 0n) {
+      inCents = quotePayForOut(y, x, wantSompi);
+      outSompi = quoteBuy(y, x, inCents);
+    } else {
+      if (payCents <= 0n) throw new Error("Type an amount above zero.");
+      inCents = payCents;
+      outSompi = quoteBuy(y, x, inCents);
+    }
+  } else {
+    throw new Error("The Shorless DEX swaps tKAS, K Dollar, and classroom euro.");
+  }
+  return packQuote({
+    from,
+    to,
+    paySompi: inSompi,
+    payCents: inCents,
+    receiveSompi: outSompi,
+    receiveCents: outCents,
+    oracle,
+    instant: from !== "kas",
+  });
 }
 
 export function quoteTake(dex, shares) {
