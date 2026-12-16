@@ -2854,7 +2854,8 @@ function showSteps(steps, index, headline) {
   const load = document.getElementById("swap-load");
   const text = document.getElementById("swap-load-text");
   const list = document.getElementById("swap-steps");
-  if (load) load.hidden = false;
+  const finished = index >= steps.length;
+  if (load) load.hidden = finished;
   if (text) text.textContent = headline;
   if (!list) return;
   list.hidden = false;
@@ -4321,7 +4322,6 @@ async function lock(rail) {
         ? ["Checking the amount", "Paying from this tab", "Sealing the note", "Done"]
         : ["Checking the amount", "Paying from this tab", "Adding the tag", "Done"];
       showSteps(steps, 1, "Paying from this tab.");
-      showSteps(steps, 2, buying ? "Sealing the note." : "Adding the tag.");
       body = buying
         ? await depositOlafGuest(fieldValue("lock-amt").trim())
         : await post(rail === "kusd" ? "/api/1984/kusd/mint" : "/api/1984/guest/convert", rail === "kusd" ? {
@@ -4332,7 +4332,6 @@ async function lock(rail) {
           rail,
           amount: fieldValue("lock-amt").trim(),
         }, 90000);
-      showSteps(steps, steps.length, "Done.");
     } else {
       const txField = document.getElementById("lock-txid");
       let pasted = (txField && txField.value.trim()) || lockTxid;
@@ -4388,13 +4387,14 @@ async function lock(rail) {
       body = buying
         ? await depositOlafWallet(sompi, txid)
         : await post(rail === "kusd" ? "/api/1984/kusd/mint" : "/api/1984/convert", rail === "kusd" ? { txid } : { rail, txid });
-      showSteps(steps, steps.length, "Done.");
     }
     if (!body.ok) {
       punch("shake");
+      hideSteps();
       swapNote("Not swapped. " + (body.error || "The lock did not clear.") + (sent ? " The txid is in the paste box. Press Swap again to claim it. That does not send a second time." : " Nothing moved."), "bad");
       return;
     }
+    hideSteps();
     punch("nod");
     const paid = (body.receipt && body.receipt.txid) || lockTxid || "";
     const kind = body.peg ? payKind("covenant") : payKind("lock");
@@ -4417,6 +4417,7 @@ async function lock(rail) {
     await refreshAccount();
   } catch (err) {
     punch("shake");
+    hideSteps();
     swapNote("Not swapped. " + (err && err.message ? err.message : "The lock did not clear.") + (sent ? " The txid is in the paste box. Press Swap again to claim it. That does not send a second time." : " Nothing moved."), "bad");
   } finally {
     setSwapBusy(false);
@@ -4458,11 +4459,13 @@ async function redeem(rail) {
     const body = await post(rail === "kusd" ? "/api/1984/kusd/redeem" : "/api/1984/redeem", { rail, amount, token: guestToken() }, 90000);
     if (!body.ok) {
       punch("shake");
+      hideSteps();
       const kept = body.moved ? " Part of this redeem is already on Testnet 10." : " The tag was put back.";
       swapNote("Not redeemed. " + (body.error || "The redeem did not clear.") + kept, "bad");
       await refreshAccount();
       return;
     }
+    hideSteps();
     showSteps(steps, steps.length, "Done.");
     punch("nod");
     const backTx = body.txids && body.txids[0] ? String(body.txids[0]) : "";
@@ -4484,6 +4487,7 @@ async function redeem(rail) {
     await refreshAccount();
   } catch (err) {
     punch("shake");
+    hideSteps();
     swapNote("Not redeemed. " + (err && err.message ? err.message : "The redeem did not clear.") + " The tag was put back.", "bad");
   } finally {
     setSwapBusy(false);
@@ -4559,9 +4563,11 @@ async function exchange(from, to) {
     const body = await post("/api/1984/exchange", { from, to, amount, token: guestToken() }, 90000);
     if (!body.ok) {
       punch("shake");
+      hideSteps();
       swapNote("Not swapped. " + (body.error || "The swap did not clear.") + " Nothing moved.", "bad");
       return;
     }
+    hideSteps();
     showSteps(steps, steps.length, "Done.");
     punch("nod");
     const swapTx = body.peg && body.txids && body.txids[0] ? String(body.txids[0]) : "";
@@ -4582,6 +4588,7 @@ async function exchange(from, to) {
     await refreshAccount();
   } catch (err) {
     punch("shake");
+    hideSteps();
     swapNote("Not swapped. " + (err && err.message ? err.message : "The swap did not clear.") + " Nothing moved.", "bad");
   } finally {
     setSwapBusy(false);

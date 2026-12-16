@@ -76,7 +76,7 @@ async function closeRpc(rpc) {
 /** The balance is there, but the pieces are too small for this request. */
 export function splitSendMessage(have, fit) {
   return (
-    "The faucet holds " +
+    "This wallet holds " +
     sompiToTkas(have) +
     " tKAS. The coins are too small to send this amount. One request can gather " +
     sompiToTkas(fit) +
@@ -85,7 +85,7 @@ export function splitSendMessage(have, fit) {
 }
 
 export function shortSendMessage(have) {
-  return "The faucet holds " + sompiToTkas(have) + " tKAS. That is less than this send.";
+  return "This wallet holds " + sompiToTkas(have) + " tKAS. That is less than this send.";
 }
 
 async function openRpc(kaspa, net, url, ms) {
@@ -205,6 +205,33 @@ export function selectCovering(amounts, want, feeReserve, maxInputs, maxBatches 
     if (picked.length >= cap) break;
   }
   return { count: picked.length, sum, ok: false };
+}
+
+/**
+ * Leave one fee coin behind when the rest still covers the send.
+ * Never park the largest coin. A 87x page fee reserve can be tens of tKAS,
+ * and parking the only covering coin then reports gather 0 on leftover dust.
+ */
+export function spareFeeCoin(entries, want, feeReserve, maxInputs, maxBatches) {
+  if (!Array.isArray(entries) || entries.length <= 1) return entries;
+  const fee = BigInt(feeReserve);
+  let keepAt = -1;
+  for (let i = entries.length - 1; i >= 1; i -= 1) {
+    if (BigInt(entries[i].amount) >= fee) {
+      keepAt = i;
+      break;
+    }
+  }
+  if (keepAt < 0) return entries;
+  const next = entries.filter((_, index) => index !== keepAt);
+  const plan = selectCovering(
+    next.map((entry) => entry.amount),
+    want,
+    fee,
+    maxInputs,
+    maxBatches
+  );
+  return plan.ok ? next : entries;
 }
 
 async function feeRateFor(rpc, rateOf = payFeeRate) {
@@ -330,7 +357,6 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
       const bb = BigInt(b.amount);
       return aa < bb ? 1 : aa > bb ? -1 : 0;
     });
-    if (spare && !drain && entries.length > 1) entries = entries.slice(0, -1);
     const rate = await feeRateFor(rpc, rateOf || payFeeRate);
     const slack = BigInt(Math.ceil(rate)) * 50_000n;
     if (drain) {
@@ -370,10 +396,13 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
       return { ok: true, from, to, sompi: chunk.toString(), txids };
     }
     const want = BigInt(sompi);
+    if (want <= 0n) throw new Error("Type a tKAS amount above zero.");
     const scaled = BigInt(Math.ceil(rate)) * 250_000n;
     const feeReserve = scaled > FEE_RESERVE ? scaled : FEE_RESERVE;
-    if (want <= 0n) throw new Error("Type a tKAS amount above zero.");
     const batchCap = isBuildWallet(to) ? BUILD_BATCHES : MAX_BATCHES;
+    if (spare && !drain) {
+      entries = spareFeeCoin(entries, want, feeReserve, MAX_INPUTS, batchCap);
+    }
     const plan = selectCovering(
       entries.map((entry) => entry.amount),
       want,

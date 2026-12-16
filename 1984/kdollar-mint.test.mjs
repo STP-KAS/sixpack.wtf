@@ -33,7 +33,7 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=214/);
+  assert.match(html, /1984\/client\.mjs\?v=215/);
 });
 
 test("a bank swap below 0.01 raises YOU PAY to the live-price floor", () => {
@@ -42,4 +42,12 @@ test("a bank swap below 0.01 raises YOU PAY to the live-price floor", () => {
   const raise = sliceFn(client, "raiseLockToMintFloor");
   assert.match(raise, /sompiForCents\(1n/);
   assert.match(sliceFn(client, "lock"), /raiseLockToMintFloor\(sompi\)/);
+});
+
+test("a failed bank swap stops the Done spinner", () => {
+  const lock = sliceFn(client, "lock");
+  assert.match(lock, /hideSteps\(\)/);
+  assert.match(lock, /if \(!body\.ok\) \{[\s\S]*hideSteps\(\)/);
+  assert.match(sliceFn(client, "showSteps"), /finished = index >= steps\.length/);
+  assert.match(sliceFn(client, "showSteps"), /load\.hidden = finished/);
 });

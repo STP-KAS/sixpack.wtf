@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { isMatureEntry, rpcConnectPlan } from "./pay.mjs";
+import { isMatureEntry, rpcConnectPlan, selectCovering, spareFeeCoin, splitSendMessage } from "./pay.mjs";
 
 describe("faucet coinbase maturity", () => {
   it("spends ordinary coins and waits out fresh mining rewards", () => {
@@ -9,6 +9,34 @@ describe("faucet coinbase maturity", () => {
     assert.equal(isMatureEntry({ isCoinbase: false, blockDaaScore: tip }, tip), true);
     assert.equal(isMatureEntry({ isCoinbase: true, blockDaaScore: tip - 925n }, tip), false);
     assert.equal(isMatureEntry({ isCoinbase: true, blockDaaScore: tip - 1000n }, tip), true);
+  });
+});
+
+describe("a tab lock does not park the covering coin as the fee spare", () => {
+  it("keeps a 1M tKAS coin when the 87x reserve is larger than the dust", () => {
+    const sompi = (tkas) => BigInt(Math.round(tkas * 1e8));
+    const coins = [
+      { amount: sompi(1_000_000) },
+      { amount: sompi(1.771677) },
+      { amount: sompi(1.186731) },
+      { amount: sompi(0.43635898) },
+      { amount: sompi(0.43584055) },
+      { amount: sompi(0.43486514) },
+      { amount: sompi(0.43036347) },
+      { amount: sompi(0.41898742) },
+      { amount: sompi(0.2) },
+      { amount: sompi(0.19444833) },
+    ];
+    const want = sompi(1);
+    const feeReserve = 8700n * 250_000n;
+    const kept = spareFeeCoin(coins, want, feeReserve, 80, 40);
+    assert.equal(kept[0].amount, coins[0].amount);
+    const plan = selectCovering(kept.map((row) => row.amount), want, feeReserve, 80, 40);
+    assert.equal(plan.ok, true);
+    const parked = coins.filter((_, index) => index !== 0);
+    const lost = selectCovering(parked.map((row) => row.amount), want, feeReserve, 80, 40);
+    assert.equal(lost.ok, false);
+    assert.match(splitSendMessage(1n, 0n), /This wallet holds/);
   });
 });
 
@@ -21,7 +49,8 @@ describe("a tKAS send skips a dead local node", () => {
     assert.match(source, /FEE_WAIT_MS = 400/);
     assert.match(source, /keptPayRpc/);
     assert.match(source, /borrowPayRpc/);
-    assert.match(source, /spare && !drain && entries.length > 1/);
+    assert.match(source, /spare && !drain/);
+    assert.match(source, /spareFeeCoin/);
     assert.doesNotMatch(source, /RPC_URL, 2500/);
     assert.doesNotMatch(source, /getFeeEstimate\(\{\}\), 8000/);
   });
