@@ -552,8 +552,15 @@ export function create1984Service(deps) {
     }
     if (pathname === "/api/1984/guest/mint" || pathname === "/api/1984/guest/convert") {
       const usd = await price();
-      const sompi = parseTkas(body.amount);
+      let sompi = parseTkas(body.amount);
       body = { ...body, rail: classroomRail(pathname === "/api/1984/guest/mint" ? "kdollar" : body.rail) };
+      if (body.rail !== "olaf") {
+        const minted = centsForSompi(sompi, usd);
+        if (minted <= 0n) {
+          const need = sompiForCents(1n, usd);
+          if (need > 0n) sompi = need;
+        }
+      }
       if (body.rail === "olaf") {
         const cents = centsForSompi(sompi, usd);
         if (cents <= 0n) throw new Error("That payment is too small at the live price to buy 0.01 OLAF.");

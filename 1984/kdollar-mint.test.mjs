@@ -31,6 +31,15 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(sliceFn(client, "spend"), /rail === "poc"/);
   assert.match(service, /pathname === "\/api\/1984\/guest\/mint"/);
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
+  assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=213/);
+  assert.match(html, /1984\/client\.mjs\?v=214/);
+});
+
+test("a bank swap below 0.01 raises YOU PAY to the live-price floor", () => {
+  assert.match(sliceFn(client, "paintLockPreview"), /Need at least/);
+  assert.match(sliceFn(client, "paintLockPreview"), /Swap uses that floor/);
+  const raise = sliceFn(client, "raiseLockToMintFloor");
+  assert.match(raise, /sompiForCents\(1n/);
+  assert.match(sliceFn(client, "lock"), /raiseLockToMintFloor\(sompi\)/);
 });

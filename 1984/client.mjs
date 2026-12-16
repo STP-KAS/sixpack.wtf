@@ -29,7 +29,7 @@ import {
   scanNotes,
 } from "./olaf-pool.mjs?v=1";
 import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
-import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=85";
+import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=86";
 import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=9";
 import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=2";
 const TUNNEL = "https://spelling-barrel-anti-kitchen.trycloudflare.com";
@@ -1605,9 +1605,9 @@ function quoteSompi(cents) {
 }
 
 const RAIL_CHAT = {
-  kas: "tKAS is the only coin that moves.",
-  poc: "Tag only, no freeze. Redeem returns the locked part. Grams are not this dollar.",
-  kusdt: "Freeze blocks the KUSDT tag. Locked tKAS still redeems.",
+  kas: "Swap tKAS for K Dollar. Lock already-held tKAS at the live quote.",
+  poc: "K Dollar is the classroom invoice. Redeem returns the locked tKAS.",
+  kusdt: "KUSDT is off this classroom. Swap tKAS for K Dollar.",
 };
 
 function markRoom() {
@@ -2799,7 +2799,8 @@ function paintLockPreview() {
   const tag = formatCents(cents);
   const price = "$" + Number(state.oracle).toFixed(4);
   if (cents <= 0n) {
-    el.textContent = formatTkas(sompi) + " tKAS is below 0.01 at this price. Swap more tKAS.";
+    const need = sompiForCents(1n, state.oracle);
+    el.textContent = formatTkas(sompi) + " tKAS is below 0.01 at " + price + ". Need at least " + formatTkas(need) + " tKAS to mint 0.01. Swap uses that floor.";
     return;
   }
   if (dexTo === "olaf") {
@@ -2807,6 +2808,19 @@ function paintLockPreview() {
     return;
   }
   el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. A later price does not change the lock. Not Kaspa Dollar. Not a stablecoin.";
+}
+
+function raiseLockToMintFloor(sompi) {
+  if (!state.oracle) return sompi;
+  const cents = centsForSompi(sompi, state.oracle);
+  if (cents > 0n) return sompi;
+  const need = sompiForCents(1n, state.oracle);
+  if (need <= 0n) return sompi;
+  lockDraft = formatTkas(need);
+  const amt = document.getElementById("lock-amt");
+  if (amt) amt.value = lockDraft;
+  paintLockPreview();
+  return need;
 }
 
 function clerkFigure(id) {
@@ -2931,16 +2945,18 @@ function paintBank() {
       railLegendHtml() +
       "<p>Locked tags came from a real tKAS send. That part can come back as tKAS.</p>" +
       "<p>The purse is practice coins. Shops spend the purse first. The purse does not come back as tKAS.</p>" +
-      "<p>A swap between POCencept and KUSDT moves each pile as itself. Locked tKAS moves with the locked part. The purse stays a purse. No extra tKAS is locked or freed.</p>" +
-      "<p>KUSDT can be frozen. POCencept cannot. A freeze blocks KUSDT spending and any swap that moves the tag. Redeem of tKAS already locked still pays.</p>" +
+      "<p>The public swap is tKAS against K Dollar. Old POCencept and KUSDT piles stay in this book. They are off the bank hall.</p>" +
+      "<p>K Dollar has no freeze switch on this classroom. Redeem of tKAS already locked still pays.</p>" +
       "<p>The miner fee is always KAS. On a tKAS send it is extra. It is 87 times the standard Testnet 10 rate. The price is not reduced to pay the miner. A redeem does not take the fee out of the lock.</p>" +
       "<p>A tKAS payment smaller than the quote does not buy the item and does not mint a tag.</p>" +
       "<p>Sending the same accepted txid again, for the same address and the same purchase, returns the receipt already written. A different item or a different address with that txid is refused.</p>" +
       "<p>A lock writes the tag at the quote in that moment and has to increase the amount. Redeem returns the tKAS that was locked. A later quote does not reprice it. A negative threshold counts as zero. POCencept and KUSDT keep different extension commitments, so they do not mix. A freeze changes the KUSDT commitment. A funded test wallet on this tab locks tKAS in a SquarePeg covenant. The script returns that tKAS on redeem. A shop spend sends that share to the reserve. An exchange flips the rail and keeps the sompi. A pasted address still sends tKAS to the reserve, because this tab cannot sign that covenant. Practice coins stay on this square. KCC-20 is Final. The POCencept and KUSDT covenants are separate from this SquarePeg lock.</p>" +
       '<p id="books-line" class="fine">Books</p>' +
       '<div class="swap-bals">' +
-      card("POCencept", formatCents(poc.have), "locked " + formatCents(poc.lock) + " · purse " + formatCents(poc.purse)) +
-      card("KUSDT", formatCents(kusdt.have), "locked " + formatCents(kusdt.lock) + " · purse " + formatCents(kusdt.purse) + (frozen ? " · frozen" : "")) +
+      card("K Dollar", formatCents(poc.have), "locked " + formatCents(poc.lock) + " · purse " + formatCents(poc.purse)) +
+      (BigInt(kusdt.have || 0) > 0n
+        ? card("Old KUSDT", formatCents(kusdt.have), "off the hall. locked " + formatCents(kusdt.lock) + " · purse " + formatCents(kusdt.purse) + (frozen ? " · frozen" : ""))
+        : "") +
       card("KUSD", formatCents(state.account && state.account.kusd), "locked tKAS " + formatTkas(state.account && state.account.kusdSompi) + ". No freeze.") +
       card("OLAF", formatCents(olafHeld()), "Shielded in this browser. 1.00 is one dollar from the quote when the note was made.") +
       "</div>" +
@@ -4292,6 +4308,7 @@ async function lock(rail) {
     swapNote("Not swapped. " + err.message, "bad");
     return;
   }
+  sompi = raiseLockToMintFloor(sompi);
   const shown = formatTkas(sompi) + " tKAS";
   const buying = rail === "olaf";
   setSwapBusy(true);

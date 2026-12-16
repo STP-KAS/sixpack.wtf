@@ -409,7 +409,7 @@ test("the rooms contain clerks, seats, a menu, and a scan card", () => {
     globalThis.document = previous;
   }
   assert.ok(rooms.clerkNoseZ > 0.9);
-  assert.equal(rooms.clerks, 3);
+  assert.equal(rooms.clerks, 1);
   assert.ok(rooms.bankClerkPicks >= 3);
   assert.ok(rooms.books >= 1);
   assert.equal(rooms.wallsFaceBothWays, true);
@@ -429,7 +429,7 @@ test("the rooms contain clerks, seats, a menu, and a scan card", () => {
   assert.ok(rooms.cinemaFaceZ > 0.9, "picture faces the seats " + rooms.cinemaFaceZ);
   assert.equal(rooms.cinemaPictureScaleX, 1);
   assert.equal(rooms.cinemaPictureScaleY, 1);
-  assert.equal(rooms.invites, 36);
+  assert.equal(rooms.invites, 34);
   assert.equal(rooms.huntKeeper, 1);
   assert.equal(rooms.huntBoard, 1);
   assert.ok(rooms.huntNoseZ > 0.05, "Reed faces into the hall " + rooms.huntNoseZ);
@@ -438,7 +438,7 @@ test("the rooms contain clerks, seats, a menu, and a scan card", () => {
   assert.ok(rooms.seatRingUp > 0.9, "seat ring " + rooms.seatRingUp);
   assert.ok(rooms.clerkRingForward > 0.9, "clerk ring " + rooms.clerkRingForward);
   assert.ok(rooms.menuRingForward > 0.9, "menu ring " + rooms.menuRingForward);
-  assert.deepEqual(rooms.railLabels, { tKAS: 1, POCencept: 1, KUSDT: 1 });
+  assert.deepEqual(rooms.railLabels, { "K Dollar": 1 });
 });
 
 test("a scaled phone turns as far as the same stretch of the desk", () => {
@@ -1512,7 +1512,7 @@ test("the next cinema film is decoded before the click", () => {
   assert.equal(spareReelSlot(0, opening, keep, "random/r10.mp4"), 2);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "random/r10.mp4", "random/r03.mp4"], keep, "random/r10.mp4"), -1);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "", ""], keep, ""), 1);
-  assert.match(client, /view3d\.mjs\?v=84/);
+  assert.match(client, /view3d\.mjs\?v=86/);
   assert.match(client, /function armShuffledReel/);
   assert.match(client, /beginShow\(false\)/);
 });

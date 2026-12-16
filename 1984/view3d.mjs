@@ -4137,9 +4137,7 @@ function buildBankRoom(maps) {
   room.add(lamp);
   const booths = [];
   const rails = [
-    { id: "kas", label: "tKAS", x: -2.4 },
-    { id: "poc", label: "POCencept", x: 0 },
-    { id: "kusdt", label: "KUSDT", x: 2.4 },
+    { id: "kas", label: "K Dollar", x: 0 },
   ];
   const glassMat = new THREE.MeshStandardMaterial({
     map: diamondGlass(),
@@ -4164,22 +4162,7 @@ function buildBankRoom(maps) {
     opening.userData.rail = rail.id;
     const shutter = new THREE.Mesh(new THREE.BoxGeometry(1.28, 1.36, 0.08), stone("#ffffff", 0.75, maps.wood));
     shutter.position.set(rail.x, 1.55, -3.9);
-    let chain = null;
-    if (rail.id === "kusdt") {
-      chain = new THREE.Group();
-      chain.name = "kusdt-chain";
-      chain.visible = false;
-      for (let i = 0; i < 4; i++) {
-        const link = new THREE.Mesh(
-          new THREE.TorusGeometry(0.09, 0.022, 4, 8),
-          new THREE.MeshStandardMaterial({ color: "#9aa3ad", metalness: 0.72, roughness: 0.32 }),
-        );
-        link.position.set(rail.x - 0.27 + i * 0.18, 1.12, -3.72);
-        link.rotation.y = Math.PI / 2;
-        chain.add(link);
-      }
-      room.add(chain);
-    }
+    const chain = null;
     const postL = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 0.95, 8),
       new THREE.MeshStandardMaterial({ color: "#e8c56b", metalness: 0.62, roughness: 0.28 }),
@@ -4198,7 +4181,7 @@ function buildBankRoom(maps) {
   room.add(rope);
   const clerks = [];
   const picks = [];
-  const coats = { kas: "#9ecbff", poc: "#d5ecc4", kusdt: "#f0c4c4" };
+  const coats = { kas: "#d5ecc4" };
   for (const rail of rails) {
     const clerk = figure(coats[rail.id]);
     clerk.position.set(rail.x, 0, -3.62);
@@ -5954,7 +5937,7 @@ function noseOffset(group) {
 }
 
 function countRailLabels(root) {
-  const counts = { tKAS: 0, POCencept: 0, KUSDT: 0 };
+  const counts = { "K Dollar": 0 };
   root.traverse((node) => {
     const label = node.userData && node.userData.label;
     if (label && Object.prototype.hasOwnProperty.call(counts, label)) counts[label] += 1;
