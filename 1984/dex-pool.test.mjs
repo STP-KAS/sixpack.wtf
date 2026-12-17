@@ -324,7 +324,7 @@ test("Sutton DexPair ratio is whole-lot exact and partial fills still meet the w
   assert.equal(BigInt(moved.result.dex.sompi), 10n * SOMPI);
 });
 
-test("a convert quote uses the AMM when the pool is filled and the live-price invoice when it is empty", () => {
+test("a convert quote uses the live-price invoice and compares the AMM when the pool is filled", () => {
   const empty = shorlessQuoteForConvert({
     state: { dex: { sompi: "0", cents: "0" } },
     sompi: 20n * SOMPI,
@@ -343,8 +343,13 @@ test("a convert quote uses the AMM when the pool is filled and the live-price in
     sompi: 1n * SOMPI,
     oracle: 0.0216,
   });
-  assert.equal(filled.via, "amm");
-  assert.equal(filled.receiveCents, "95");
+  assert.equal(filled.via, "oracle");
+  assert.equal(filled.kind, "invoice");
+  assert.ok(BigInt(filled.receiveCents) > 0n);
+  assert.notEqual(filled.receiveCents, "95");
+  assert.equal(filled.amm.via, "amm");
+  assert.equal(filled.amm.receiveCents, "95");
   assert.match(filled.payLabel, /tKAS/);
   assert.match(filled.receiveLabel, /K Dollar/);
+  assert.ok(filled.lines.some((line) => /Shorless AMM would give/.test(line)));
 });

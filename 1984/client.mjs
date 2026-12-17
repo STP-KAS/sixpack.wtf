@@ -2804,12 +2804,19 @@ function paintShorlessLines(el, q) {
         : q.via === "instant"
           ? "Shorless DEX: classroom euro is 1:1 with K Dollar."
           : "Shorless DEX: live-price invoice. Put tKAS and K Dollar to swap on the AMM.";
+  const ammNote =
+    q.amm && q.amm.receiveLabel && q.amm.receiveLabel !== q.receiveLabel
+      ? '<p class="fine">Shorless AMM would give ' +
+        esc(q.amm.receiveLabel) +
+        " for this size. Put and buy on the DEX to swap at that price.</p>"
+      : "";
   el.innerHTML =
     "<p><strong>YOU PAY</strong> " + esc(q.payLabel) + "</p>" +
     "<p><strong>YOU RECEIVE</strong> " + esc(q.receiveLabel) + "</p>" +
     "<p><strong>FIAT FACE</strong> " + esc(q.fiatFace) + "</p>" +
     "<p>" + esc(q.slipLabel) + "</p>" +
-    '<p class="fine">' + esc(via) + "</p>";
+    '<p class="fine">' + esc(via) + "</p>" +
+    ammNote;
 }
 
 function paintLockPreview() {
