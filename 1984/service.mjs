@@ -60,7 +60,7 @@ import {
   applyDexMoveReserve,
   applyFiatSwap,
 } from "./ledger.mjs";
-import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, shorlessQuoteForConvert, sideOf } from "./dex-pool.mjs";
+import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, shorlessQuoteForConvert, shorlessQuoteForPut, shorlessQuoteForTake, sideOf } from "./dex-pool.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
 import {
@@ -193,6 +193,10 @@ export function create1984Service(deps) {
   function swapBody(result, quote) {
     const tagged = quote && quote.payLabel ? { ...quote, via: quote.via || quote.kind || "amm" } : quote;
     return { ...result, quote: tagged, shorless: tagged };
+  }
+  function attachQuote(body, quote) {
+    if (!body || !quote || !quote.payLabel) return body;
+    return { ...body, shorless: quote, quote: body.quote || quote };
   }
 
   const pause = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -490,6 +494,10 @@ export function create1984Service(deps) {
               }),
           })
         );
+        let usd = null;
+        try {
+          usd = await price();
+        } catch (_) {}
         return queue(async () => {
           const out = applySpend(
             state,
@@ -510,7 +518,10 @@ export function create1984Service(deps) {
           deps.save(state);
           return {
             status: 200,
-            body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+            body: attachShorless(
+              { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+              { cents: BigInt(item.cents), from: "poc", to: "kas", usd }
+            ),
           };
         });
       }
@@ -552,7 +563,10 @@ export function create1984Service(deps) {
         );
         state = out.state;
         deps.save(state);
-        return { status: 200, body: out.result };
+        return {
+          status: 200,
+          body: attachShorless(out.result, { sompi: need, from: "kas", to: "poc", usd }),
+        };
       });
     }
     if (pathname === "/api/1984/guest/hunt/promise") {
@@ -1172,13 +1186,20 @@ export function create1984Service(deps) {
       if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
       state = out.state;
       deps.save(state);
+      const paidSompi = pay && pay.paid ? BigInt(pay.paid) : 0n;
+      const credited = BigInt((out.result && out.result.cents) || cents || 0);
       return {
         status: 200,
-        body: {
-          ...out.result,
-          txids: (prepaid && prepaid.txids) || (pay && pay.txid ? [pay.txid] : undefined),
-          peg: !!(prepaid && prepaid.peg),
-        },
+        body: attachShorless(
+          {
+            ...out.result,
+            txids: (prepaid && prepaid.txids) || (pay && pay.txid ? [pay.txid] : undefined),
+            peg: !!(prepaid && prepaid.peg),
+          },
+          rail === "kas"
+            ? { sompi: paidSompi, from: "kas", to: "poc", usd: usd || null }
+            : { cents: credited, from: "poc", to: "kas", usd: usd || null }
+        ),
       };
     });
   }
@@ -1363,6 +1384,10 @@ export function create1984Service(deps) {
     const sompi = optionalTkas(body.kas);
     const cents = optionalCents(body);
     const split = storedThenPay(address, sompi);
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
     let payment = null;
     if (split.pay > 0n) {
       if (!guest || !guests || typeof guests.pay !== "function") {
@@ -1386,7 +1411,14 @@ export function create1984Service(deps) {
       );
       state = out.state;
       deps.save(state);
-      return { status: 200, body: out.result };
+      const paidSompi = (payment && payment.paid ? BigInt(payment.paid) : 0n) + split.stored;
+      return {
+        status: 200,
+        body: attachQuote(
+          out.result,
+          shorlessQuoteForPut({ sompi: paidSompi, cents, minted: out.result && out.result.minted, oracle: usd })
+        ),
+      };
     });
   }
 
@@ -1682,11 +1714,26 @@ export function create1984Service(deps) {
 
   async function takePool(address, body) {
     if (body && body.token) await guestApi().sessionKey({ token: body.token, address });
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
     return queue(async () => {
       const out = applyDexTake(state, { address, shares: body.shares }, deps.now());
       state = out.state;
       deps.save(state);
-      return { status: 200, body: out.result };
+      return {
+        status: 200,
+        body: attachQuote(
+          out.result,
+          shorlessQuoteForTake({
+            shares: body.shares,
+            sompi: out.result && out.result.sompi,
+            cents: out.result && out.result.cents,
+            oracle: usd,
+          })
+        ),
+      };
     });
   }
 
@@ -2297,9 +2344,17 @@ export function create1984Service(deps) {
             if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
             state = out.state;
             deps.save(state);
+            const item = itemBySku(body.shop, body.sku);
+            const paidSompi = pay && pay.paid ? BigInt(pay.paid) : 0n;
+            const paidCents = BigInt((item && item.cents) || 0);
             return {
               status: 200,
-              body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+              body: attachShorless(
+                { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+                rail === "kas"
+                  ? { sompi: paidSompi, from: "kas", to: "poc", usd: usd || null }
+                  : { cents: paidCents, from: "poc", to: "kas", usd: usd || null }
+              ),
             };
           });
         }

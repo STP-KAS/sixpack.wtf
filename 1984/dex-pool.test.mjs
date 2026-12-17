@@ -12,6 +12,8 @@ import {
   quoteRatioPay,
   quoteTake,
   shorlessQuoteForConvert,
+  shorlessQuoteForPut,
+  shorlessQuoteForTake,
 } from "./dex-pool.mjs";
 import {
   applyDexBuy,
@@ -202,6 +204,10 @@ test("the guest pool routes put both sides then buy K Dollar", async () => {
   assert.equal(put.status, 200, put.body && put.body.error);
   assert.equal(put.body.ok, true);
   assert.ok(BigInt(put.body.minted) > 0n);
+  assert.ok(put.body.shorless);
+  assert.equal(put.body.shorless.via, "put");
+  assert.match(put.body.shorless.payLabel, /tKAS/);
+  assert.match(put.body.shorless.receiveLabel, /pool shares/);
   const got = await svc.handle({
     method: "GET",
     pathname: "/api/1984/pool",
@@ -352,4 +358,31 @@ test("a convert quote uses the live-price invoice and compares the AMM when the 
   assert.match(filled.payLabel, /tKAS/);
   assert.match(filled.receiveLabel, /K Dollar/);
   assert.ok(filled.lines.some((line) => /Shorless AMM would give/.test(line)));
+});
+
+test("a pool put and take quote YOU PAY and YOU RECEIVE shares", () => {
+  const put = shorlessQuoteForPut({
+    sompi: 20n * SOMPI,
+    cents: 2000n,
+    minted: "2000000",
+    oracle: 0.0215,
+  });
+  assert.equal(put.via, "put");
+  assert.equal(put.kind, "put");
+  assert.match(put.payLabel, /tKAS/);
+  assert.match(put.payLabel, /K Dollar/);
+  assert.match(put.receiveLabel, /pool shares/);
+  assert.ok(put.lines.some((line) => line.startsWith("YOU PAY ")));
+  assert.ok(put.lines.some((line) => line.startsWith("YOU RECEIVE ")));
+  const take = shorlessQuoteForTake({
+    shares: "2000000",
+    sompi: 20n * SOMPI,
+    cents: 2000n,
+    oracle: 0.0215,
+  });
+  assert.equal(take.via, "take");
+  assert.equal(take.kind, "take");
+  assert.match(take.payLabel, /pool shares/);
+  assert.match(take.receiveLabel, /tKAS/);
+  assert.match(take.receiveLabel, /K Dollar/);
 });

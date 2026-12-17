@@ -114,6 +114,41 @@ test("one tKAS locks five cents, and redeeming one ledger tag does not", async (
   assert.equal(read().accounts[USER].pocBacked, "0");
 });
 
+test("guest mint locks tKAS into classroom K Dollar even if the rail is omitted", async () => {
+  const txid = "cd".repeat(32);
+  const sompi = 100_000_000;
+  const { svc, read } = harness(async () => ({ txids: ["zz"] }), {
+    txTries: 1,
+    guests: {
+      async pay() {
+        return { txid };
+      },
+    },
+    fetch: async (url) => {
+      const u = String(url);
+      if (u.includes("info/price")) return { ok: true, json: async () => ({ price: 0.05 }) };
+      if (u.includes("/transactions/")) return { ok: true, status: 200, json: async () => txOf(txid, sompi) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+  });
+  const minted = await svc.handle({
+    method: "POST",
+    pathname: "/api/1984/guest/mint",
+    query: new URLSearchParams(),
+    body: { address: USER, network: "testnet-10", token: "tok", amount: "1" },
+    ip: "127.0.0.1",
+  });
+  assert.equal(minted.body.ok, true);
+  assert.equal(minted.body.cents, "5");
+  assert.equal(read().accounts[USER].poc, "5");
+  assert.equal(read().accounts[USER].pocBacked, "5");
+  assert.ok(minted.body.shorless);
+  assert.match(minted.body.shorless.payLabel, /tKAS/);
+  assert.match(minted.body.shorless.receiveLabel, /K Dollar/);
+  assert.ok(minted.body.shorless.lines.some((line) => /YOU PAY/.test(line)));
+  assert.ok(minted.body.shorless.lines.some((line) => /YOU RECEIVE/.test(line)));
+});
+
 test("a purse swap does not create locked tags", async () => {
   const { svc, read } = harness(async () => ({ txids: ["zz"] }));
   const purse = await svc.handle({
@@ -353,6 +388,9 @@ test("a test spend asks before it pays, then pays once", async () => {
   assert.equal(paid.body.ok, true);
   assert.equal(calls.length, 1);
   assert.equal(read().txids["ab".repeat(32)].kind, "spend");
+  assert.ok(paid.body.shorless);
+  assert.match(paid.body.shorless.payLabel, /tKAS/);
+  assert.match(paid.body.shorless.receiveLabel, /K Dollar/);
 });
 
 test("a stuck public list still locks when the node has the payment", async () => {

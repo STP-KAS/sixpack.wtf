@@ -2794,6 +2794,12 @@ function swapNote(text, kind) {
   say(text, kind === "bad");
 }
 
+function linkedShorless(body) {
+  const q = body && body.shorless;
+  if (!q || !q.payLabel) return "";
+  return " YOU PAY " + q.payLabel + ". YOU RECEIVE " + q.receiveLabel + ".";
+}
+
 function paintShorlessLines(el, q) {
   if (!el || !q) return;
   const via =
@@ -2803,6 +2809,10 @@ function paintShorlessLines(el, q) {
         ? "Shorless DEX ratio pair."
         : q.via === "instant"
           ? "Shorless DEX: classroom euro is 1:1 with K Dollar."
+          : q.via === "put"
+            ? "Shorless DEX: this put mints pool shares."
+            : q.via === "take"
+              ? "Shorless DEX: this take burns pool shares."
           : "Shorless DEX: live-price invoice. Put tKAS and K Dollar to swap on the AMM.";
   const ammNote =
     q.amm && q.amm.receiveLabel && q.amm.receiveLabel !== q.receiveLabel
@@ -3986,7 +3996,7 @@ function tookPayment(body, sku) {
     state.flightBeat = "";
     showBanner("Paid.");
     punch("nod");
-    say(body.shop + " took the payment for " + body.item + ". " + (sku === "abyss" ? ABYSS_HANG + " " : "") + FLIGHT_NOTE);
+    say(body.shop + " took the payment for " + body.item + ". " + (sku === "abyss" ? ABYSS_HANG + " " : "") + FLIGHT_NOTE + linkedShorless(body));
     paintFlightCard(performance.now());
     return;
   }
@@ -3994,7 +4004,7 @@ function tookPayment(body, sku) {
     state.showPaid = true;
     showBanner("Paid.");
     punch("nod");
-    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body));
+    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body) + linkedShorless(body));
     if (!reelArmed) state.reelAt = reelShuffle(state.reelAt || 0, REELS.length, Math.random());
     reelArmed = false;
     beginShow(false);
@@ -4010,17 +4020,17 @@ function tookPayment(body, sku) {
     state.player = { x: ROADSTER_PARK.x, y: ROADSTER_PARK.y + 1 };
     state.facing = { x: 0, y: -1 };
     punch("nod");
-    say("The roadster is yours. Launch into space is the gold button.");
+    say("The roadster is yours. Launch into space is the gold button." + linkedShorless(body));
     syncRide();
     paintChrome();
     if (worldView.snap) worldView.snap();
   } else if (sku === "lap") {
     punch("lap");
     if (state.account && state.account.roadster) state.lapUntil = performance.now() + 6000;
-    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body));
+    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body) + linkedShorless(body));
   } else {
     punch("nod");
-    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body));
+    say(body.shop + " took the payment for " + body.item + ". " + paidKind(body) + linkedShorless(body));
   }
 }
 
@@ -4469,9 +4479,7 @@ async function lock(rail) {
     const got = body.cents == null || body.cents === "" ? "" : formatCents(body.cents);
     if (got) putRedeemAmount(got);
     const tx = paid ? " Tx " + paid.slice(0, 10) + "…." : "";
-    const linked = !buying && body.shorless && body.shorless.payLabel
-      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
-      : "";
+    const linked = !buying ? linkedShorless(body) : "";
     const landed = buying
       ? "Shielded. " + shown + " became " + (got || "OLAF") + " OLAF. The note stays in this browser."
       : (got ? "Swapped. " + shown + " became " + got + " " + name + "." + linked : "Swapped. " + shown + " locked into " + name + "." + linked);
@@ -5916,7 +5924,7 @@ async function runPoolPut() {
       say(body.error || "The put did not land.", true);
       return;
     }
-    takePoolResult(body, "Put into the pool. Shares " + (body.minted || "") + ". Not Kaspa Dollar.");
+    takePoolResult(body, "Put into the pool. Shares " + (body.minted || "") + ". Not Kaspa Dollar." + linkedShorless(body));
   } catch (err) {
     say((err && err.message) || "The put did not land.", true);
   } finally {
@@ -6075,7 +6083,7 @@ async function runPoolTake() {
       say(body.error || "The take did not land.", true);
       return;
     }
-    takePoolResult(body, "Took " + formatTkas(body.sompi || 0) + " stored tKAS and " + formatCents(body.cents || 0) + " K Dollar.");
+    takePoolResult(body, "Took " + formatTkas(body.sompi || 0) + " stored tKAS and " + formatCents(body.cents || 0) + " K Dollar." + linkedShorless(body));
   } catch (err) {
     say((err && err.message) || "The take did not land.", true);
   } finally {
@@ -6262,7 +6270,7 @@ async function buyPaper(rail) {
       kind: body.peg ? payKind("covenant") : payKind("shop"),
     });
     punch("nod");
-    say("Quill filled " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Testnet paper. Not a security.");
+    say("Quill filled " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Testnet paper. Not a security." + linkedShorless(body));
     paintPaper();
     await refreshAccount();
   } finally {
@@ -6308,10 +6316,7 @@ async function sellPaper(rail) {
       state.home.papers = body.book;
     }
     punch("nod");
-    const linked = body.shorless && body.shorless.payLabel
-      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
-      : "";
-    say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + "." + linked);
+    say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + "." + linkedShorless(body));
     paintPaper();
     await refreshAccount();
   } finally {
@@ -6417,7 +6422,7 @@ async function openPaperEscrow(rail) {
       kind: body.peg ? payKind("covenant") : payKind("shop"),
     });
     punch("nod");
-    say("Quill opened escrow " + String(body.escrow) + " for " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Fill or cancel it. Testnet paper. Not a security.");
+    say("Quill opened escrow " + String(body.escrow) + " for " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ". Fill or cancel it. Testnet paper. Not a security." + linkedShorless(body));
     paintPaper();
     await refreshAccount();
   } finally {
@@ -7143,10 +7148,7 @@ async function mintKdollarSompi(sompi) {
       return;
     }
     const got = body.cents == null || body.cents === "" ? "" : formatCents(body.cents);
-    const linked = body.shorless && body.shorless.payLabel
-      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
-      : "";
-    say(got ? "Minted " + got + " K Dollar from " + shown + "." + linked + " Redeem returns this lock." : "Locked " + shown + " into K Dollar." + linked);
+    say(got ? "Minted " + got + " K Dollar from " + shown + "." + linkedShorless(body) + " Redeem returns this lock." : "Locked " + shown + " into K Dollar." + linkedShorless(body));
     await refreshAccount(true);
     if (state.mode === "mint") paintMint();
   } catch (err) {

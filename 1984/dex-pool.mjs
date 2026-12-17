@@ -522,6 +522,86 @@ export function shorlessQuoteForConvert(input = {}) {
   }
 }
 
+/** YOU PAY tKAS + K Dollar. YOU RECEIVE pool shares. A put is not a swap. */
+export function shorlessQuoteForPut(input = {}) {
+  const paySompi = BigInt(input.sompi || input.paySompi || 0);
+  const payCents = BigInt(input.cents || input.payCents || 0);
+  const minted = String(input.minted || "0");
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const payParts = [];
+  if (paySompi > 0n) payParts.push(formatTkas(paySompi) + " tKAS");
+  if (payCents > 0n) payParts.push(formatCents(payCents) + " K Dollar");
+  const payLabel = payParts.length ? payParts.join(" + ") : "nothing";
+  const receiveLabel = minted + " pool shares";
+  const fiatFace = formatCents(payCents) + " EUR classroom (1:1 with K Dollar. Not FX. There is no real euro.)";
+  let slipLabel = "A put mints shares. It is not a swap.";
+  if (oracle && paySompi > 0n) {
+    const spot = centsForSompi(paySompi, oracle);
+    slipLabel = "Bank lock would invoice " + formatCents(spot) + " K Dollar for that tKAS at $" + Number(oracle).toFixed(4) + ".";
+  }
+  return {
+    via: "put",
+    kind: "put",
+    pair: AMM_PAIR,
+    paySompi: String(paySompi),
+    payCents: String(payCents),
+    receiveSompi: "0",
+    receiveCents: "0",
+    minted,
+    payLabel,
+    receiveLabel,
+    fiatFace,
+    slipLabel,
+    lines: [
+      "YOU PAY " + payLabel + ".",
+      "YOU RECEIVE " + receiveLabel + ".",
+      "FIAT FACE " + fiatFace,
+      slipLabel,
+      "Shorless DEX: this put mints pool shares.",
+    ],
+  };
+}
+
+/** YOU PAY pool shares. YOU RECEIVE stored tKAS + K Dollar. A take is not a swap. */
+export function shorlessQuoteForTake(input = {}) {
+  const shares = String(input.shares || "0");
+  const receiveSompi = BigInt(input.sompi || input.receiveSompi || 0);
+  const receiveCents = BigInt(input.cents || input.receiveCents || 0);
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const payLabel = shares + " pool shares";
+  const getParts = [];
+  if (receiveSompi > 0n) getParts.push(formatTkas(receiveSompi) + " stored tKAS");
+  if (receiveCents > 0n) getParts.push(formatCents(receiveCents) + " K Dollar");
+  const receiveLabel = getParts.length ? getParts.join(" + ") : "nothing";
+  const fiatFace = formatCents(receiveCents) + " EUR classroom (1:1 with K Dollar. Not FX. There is no real euro.)";
+  let slipLabel = "A take burns shares. It is not a swap.";
+  if (oracle && receiveSompi > 0n) {
+    const spot = centsForSompi(receiveSompi, oracle);
+    slipLabel = "Bank lock would invoice " + formatCents(spot) + " K Dollar for that tKAS at $" + Number(oracle).toFixed(4) + ".";
+  }
+  return {
+    via: "take",
+    kind: "take",
+    pair: AMM_PAIR,
+    paySompi: "0",
+    payCents: "0",
+    receiveSompi: String(receiveSompi),
+    receiveCents: String(receiveCents),
+    shares,
+    payLabel,
+    receiveLabel,
+    fiatFace,
+    slipLabel,
+    lines: [
+      "YOU PAY " + payLabel + ".",
+      "YOU RECEIVE " + receiveLabel + ".",
+      "FIAT FACE " + fiatFace,
+      slipLabel,
+      "Shorless DEX: this take burns pool shares.",
+    ],
+  };
+}
+
 export function quoteTake(dex, shares) {
   const x = BigInt(dex.sompi || 0);
   const y = BigInt(dex.cents || 0);
