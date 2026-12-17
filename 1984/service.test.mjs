@@ -389,8 +389,9 @@ test("a test spend asks before it pays, then pays once", async () => {
   assert.equal(calls.length, 1);
   assert.equal(read().txids["ab".repeat(32)].kind, "spend");
   assert.ok(paid.body.shorless);
+  assert.equal(paid.body.shorless.via, "spend");
   assert.match(paid.body.shorless.payLabel, /tKAS/);
-  assert.match(paid.body.shorless.receiveLabel, /K Dollar/);
+  assert.match(paid.body.shorless.receiveLabel, /water at cafe/);
 });
 
 test("a stuck public list still locks when the node has the payment", async () => {

@@ -2813,6 +2813,10 @@ function paintShorlessLines(el, q) {
             ? "Shorless DEX: this put mints pool shares."
             : q.via === "take"
               ? "Shorless DEX: this take burns pool shares."
+              : q.via === "spend"
+                ? "Shorless DEX: this spend is a shop ticket, not a pool swap."
+                : q.via === "open"
+                  ? "Shorless DEX: this open spends the purse for Paper Hall escrow."
           : "Shorless DEX: live-price invoice. Put tKAS and K Dollar to swap on the AMM.";
   const ammNote =
     q.amm && q.amm.receiveLabel && q.amm.receiveLabel !== q.receiveLabel

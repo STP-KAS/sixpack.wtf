@@ -60,7 +60,7 @@ import {
   applyDexMoveReserve,
   applyFiatSwap,
 } from "./ledger.mjs";
-import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, shorlessQuoteForConvert, shorlessQuoteForPut, shorlessQuoteForTake, sideOf } from "./dex-pool.mjs";
+import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, shorlessQuoteForConvert, shorlessQuoteForOpen, shorlessQuoteForPut, shorlessQuoteForSpend, shorlessQuoteForTake, sideOf } from "./dex-pool.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
 import {
@@ -518,9 +518,9 @@ export function create1984Service(deps) {
           deps.save(state);
           return {
             status: 200,
-            body: attachShorless(
+            body: attachQuote(
               { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
-              { cents: BigInt(item.cents), from: "poc", to: "kas", usd }
+              shorlessQuoteForSpend({ cents: BigInt(item.cents), shop: shop.id, sku: item.sku, oracle: usd || null })
             ),
           };
         });
@@ -565,7 +565,10 @@ export function create1984Service(deps) {
         deps.save(state);
         return {
           status: 200,
-          body: attachShorless(out.result, { sompi: need, from: "kas", to: "poc", usd }),
+          body: attachQuote(
+            out.result,
+            shorlessQuoteForSpend({ sompi: need, shop: shop.id, sku: item.sku, oracle: usd || null })
+          ),
         };
       });
     }
@@ -887,7 +890,10 @@ export function create1984Service(deps) {
     const now = deps.now();
     const quote = await queue(async () => quoteCents(state, row.id));
     const cents = quote * shares;
-    const usd = rail === "kas" ? await price() : 0;
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
     let pay = null;
     if (rail === "kas") {
       const gate = await queue(async () => {
@@ -970,8 +976,8 @@ export function create1984Service(deps) {
         body: attachShorless(
           { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
           rail === "kas"
-            ? { sompi: paidSompi, from: "kas", to: "poc", usd }
-            : { cents: credited, from: "poc", to: "kas", usd }
+            ? { sompi: paidSompi, from: "kas", to: "poc", usd: usd || null }
+            : { cents: credited, from: "poc", to: "kas", usd: usd || null }
         ),
       };
     });
@@ -1093,7 +1099,10 @@ export function create1984Service(deps) {
         });
       });
     }
-    const usd = rail === "kas" ? await price() : 0;
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
     let pay = null;
     if (rail === "kas") {
       const gate = await queue(async () => {
@@ -1190,15 +1199,19 @@ export function create1984Service(deps) {
       const credited = BigInt((out.result && out.result.cents) || cents || 0);
       return {
         status: 200,
-        body: attachShorless(
+        body: attachQuote(
           {
             ...out.result,
             txids: (prepaid && prepaid.txids) || (pay && pay.txid ? [pay.txid] : undefined),
             peg: !!(prepaid && prepaid.peg),
           },
-          rail === "kas"
-            ? { sompi: paidSompi, from: "kas", to: "poc", usd: usd || null }
-            : { cents: credited, from: "poc", to: "kas", usd: usd || null }
+          shorlessQuoteForOpen({
+            sompi: rail === "kas" ? paidSompi : 0n,
+            cents: rail === "kas" ? 0n : credited,
+            paper: row.ticker,
+            shares: String(shares),
+            oracle: usd || null,
+          })
         ),
       };
     });
@@ -2241,7 +2254,10 @@ export function create1984Service(deps) {
         if (pathname === "/api/1984/spend") {
           if (body.shop === "paper") throw new Error("Paper is bought on the paper desk.");
           const rail = classroomRail(body.rail);
-          const usd = rail === "kas" ? await price() : 0;
+          let usd = null;
+          try {
+            usd = await price();
+          } catch (_) {}
           let pay = null;
           if (rail === "kas") {
             const item = itemBySku(body.shop, body.sku);
@@ -2349,11 +2365,15 @@ export function create1984Service(deps) {
             const paidCents = BigInt((item && item.cents) || 0);
             return {
               status: 200,
-              body: attachShorless(
+              body: attachQuote(
                 { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
-                rail === "kas"
-                  ? { sompi: paidSompi, from: "kas", to: "poc", usd: usd || null }
-                  : { cents: paidCents, from: "poc", to: "kas", usd: usd || null }
+                shorlessQuoteForSpend({
+                  sompi: rail === "kas" ? paidSompi : 0n,
+                  cents: rail === "kas" ? 0n : paidCents,
+                  shop: body.shop,
+                  sku: body.sku,
+                  oracle: usd || null,
+                })
               ),
             };
           });

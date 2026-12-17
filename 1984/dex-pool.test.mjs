@@ -12,7 +12,9 @@ import {
   quoteRatioPay,
   quoteTake,
   shorlessQuoteForConvert,
+  shorlessQuoteForOpen,
   shorlessQuoteForPut,
+  shorlessQuoteForSpend,
   shorlessQuoteForTake,
 } from "./dex-pool.mjs";
 import {
@@ -385,4 +387,30 @@ test("a pool put and take quote YOU PAY and YOU RECEIVE shares", () => {
   assert.match(take.payLabel, /pool shares/);
   assert.match(take.receiveLabel, /tKAS/);
   assert.match(take.receiveLabel, /K Dollar/);
+});
+
+test("a shop spend and Paper Hall open quote YOU PAY and YOU RECEIVE the ticket", () => {
+  const spend = shorlessQuoteForSpend({
+    cents: 10n,
+    shop: "cafe",
+    sku: "water",
+    oracle: 0.0215,
+  });
+  assert.equal(spend.via, "spend");
+  assert.equal(spend.kind, "spend");
+  assert.match(spend.payLabel, /K Dollar/);
+  assert.match(spend.receiveLabel, /water at cafe/);
+  assert.ok(spend.lines.some((line) => line.startsWith("YOU PAY ")));
+  assert.ok(spend.lines.some((line) => /shop ticket/.test(line)));
+  const opened = shorlessQuoteForOpen({
+    cents: 25n,
+    paper: "TESLA",
+    shares: "1",
+    oracle: 0.0215,
+  });
+  assert.equal(opened.via, "open");
+  assert.equal(opened.kind, "open");
+  assert.match(opened.payLabel, /K Dollar/);
+  assert.match(opened.receiveLabel, /1 TESLA escrow/);
+  assert.ok(opened.lines.some((line) => /Paper Hall escrow/.test(line)));
 });

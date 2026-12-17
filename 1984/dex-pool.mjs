@@ -602,6 +602,98 @@ export function shorlessQuoteForTake(input = {}) {
   };
 }
 
+/** YOU PAY tKAS or K Dollar. YOU RECEIVE the shop item. A spend is not a swap. */
+export function shorlessQuoteForSpend(input = {}) {
+  const paySompi = BigInt(input.sompi || input.paySompi || 0);
+  const payCents = BigInt(input.cents || input.payCents || 0);
+  const shop = String(input.shop || "shop");
+  const sku = String(input.sku || "item");
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const payParts = [];
+  if (paySompi > 0n) payParts.push(formatTkas(paySompi) + " tKAS");
+  if (payCents > 0n) payParts.push(formatCents(payCents) + " K Dollar");
+  const payLabel = payParts.length ? payParts.join(" + ") : "nothing";
+  const receiveLabel = sku + " at " + shop;
+  const faceCents = payCents > 0n ? payCents : oracle && paySompi > 0n ? centsForSompi(paySompi, oracle) : 0n;
+  const fiatFace = formatCents(faceCents) + " EUR classroom (1:1 with K Dollar. Not FX. There is no real euro.)";
+  let slipLabel = "A shop spend is a ticket. It is not a swap.";
+  if (oracle && payCents > 0n) {
+    const spot = sompiForCents(payCents, oracle);
+    slipLabel = "Bank lock would invoice " + formatTkas(spot) + " tKAS for that K Dollar at $" + Number(oracle).toFixed(4) + ".";
+  } else if (oracle && paySompi > 0n) {
+    const spot = centsForSompi(paySompi, oracle);
+    slipLabel = "Bank lock would invoice " + formatCents(spot) + " K Dollar for that tKAS at $" + Number(oracle).toFixed(4) + ".";
+  }
+  return {
+    via: "spend",
+    kind: "spend",
+    pair: AMM_PAIR,
+    paySompi: String(paySompi),
+    payCents: String(payCents),
+    receiveSompi: "0",
+    receiveCents: "0",
+    shop,
+    sku,
+    payLabel,
+    receiveLabel,
+    fiatFace,
+    slipLabel,
+    lines: [
+      "YOU PAY " + payLabel + ".",
+      "YOU RECEIVE " + receiveLabel + ".",
+      "FIAT FACE " + fiatFace,
+      slipLabel,
+      "Shorless DEX: this spend is a shop ticket, not a pool swap.",
+    ],
+  };
+}
+
+/** YOU PAY tKAS or K Dollar. YOU RECEIVE Paper Hall escrow. An open is not a swap. */
+export function shorlessQuoteForOpen(input = {}) {
+  const paySompi = BigInt(input.sompi || input.paySompi || 0);
+  const payCents = BigInt(input.cents || input.payCents || 0);
+  const paper = String(input.paper || input.ticker || "paper");
+  const shares = String(input.shares || "1");
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const payParts = [];
+  if (paySompi > 0n) payParts.push(formatTkas(paySompi) + " tKAS");
+  if (payCents > 0n) payParts.push(formatCents(payCents) + " K Dollar");
+  const payLabel = payParts.length ? payParts.join(" + ") : "nothing";
+  const receiveLabel = shares + " " + paper + " escrow";
+  const faceCents = payCents > 0n ? payCents : oracle && paySompi > 0n ? centsForSompi(paySompi, oracle) : 0n;
+  const fiatFace = formatCents(faceCents) + " EUR classroom (1:1 with K Dollar. Not FX. There is no real euro.)";
+  let slipLabel = "Paper Hall open spends the purse for escrow. It is not a swap.";
+  if (oracle && payCents > 0n) {
+    const spot = sompiForCents(payCents, oracle);
+    slipLabel = "Bank lock would invoice " + formatTkas(spot) + " tKAS for that K Dollar at $" + Number(oracle).toFixed(4) + ".";
+  } else if (oracle && paySompi > 0n) {
+    const spot = centsForSompi(paySompi, oracle);
+    slipLabel = "Bank lock would invoice " + formatCents(spot) + " K Dollar for that tKAS at $" + Number(oracle).toFixed(4) + ".";
+  }
+  return {
+    via: "open",
+    kind: "open",
+    pair: AMM_PAIR,
+    paySompi: String(paySompi),
+    payCents: String(payCents),
+    receiveSompi: "0",
+    receiveCents: "0",
+    paper,
+    shares,
+    payLabel,
+    receiveLabel,
+    fiatFace,
+    slipLabel,
+    lines: [
+      "YOU PAY " + payLabel + ".",
+      "YOU RECEIVE " + receiveLabel + ".",
+      "FIAT FACE " + fiatFace,
+      slipLabel,
+      "Shorless DEX: this open spends the purse for Paper Hall escrow.",
+    ],
+  };
+}
+
 export function quoteTake(dex, shares) {
   const x = BigInt(dex.sompi || 0);
   const y = BigInt(dex.cents || 0);
