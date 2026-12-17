@@ -185,6 +185,25 @@ function loadKey() {
 
 const TESTNET_ADDRESS = /^kaspatest:[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{50,80}$/i;
 const FEE_RESERVE = 50_000_000n;
+const FEE_RESERVE_GRAMS = 250_000n;
+/** 87× × 250k grams is 21.75 tKAS. A funded tab of about 5 tKAS cannot spare that. */
+const FEE_RESERVE_CAP = 200_000_000n;
+
+/**
+ * Miner-fee coins to leave in the wallet. Cap the 87× phantom so a classroom
+ * funded tab can still lock. Shrink further when the spare room is smaller.
+ */
+export function feeReserveFor(rate, have = 0n, want = 0n) {
+  const scaled = BigInt(Math.ceil(Number(rate) || 0)) * FEE_RESERVE_GRAMS;
+  let fee = scaled > FEE_RESERVE ? scaled : FEE_RESERVE;
+  if (fee > FEE_RESERVE_CAP) fee = FEE_RESERVE_CAP;
+  const room = BigInt(have) > BigInt(want) ? BigInt(have) - BigInt(want) : 0n;
+  if (room > 0n && fee > room) {
+    fee = room > FEE_RESERVE * 2n ? FEE_RESERVE : room / 2n;
+    if (fee < 1n) fee = 1n;
+  }
+  return fee;
+}
 
 /**
  * How many of the largest coins cover `want` plus one fee reserve per batch.
@@ -397,8 +416,9 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
     }
     const want = BigInt(sompi);
     if (want <= 0n) throw new Error("Type a tKAS amount above zero.");
-    const scaled = BigInt(Math.ceil(rate)) * 250_000n;
-    const feeReserve = scaled > FEE_RESERVE ? scaled : FEE_RESERVE;
+    let haveAll = 0n;
+    for (const entry of entries) haveAll += BigInt(entry.amount);
+    const feeReserve = feeReserveFor(rate, haveAll, want);
     const batchCap = isBuildWallet(to) ? BUILD_BATCHES : MAX_BATCHES;
     if (spare && !drain) {
       entries = spareFeeCoin(entries, want, feeReserve, MAX_INPUTS, batchCap);

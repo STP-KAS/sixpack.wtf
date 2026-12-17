@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { isMatureEntry, rpcConnectPlan, selectCovering, spareFeeCoin, splitSendMessage } from "./pay.mjs";
+import { feeReserveFor, isMatureEntry, rpcConnectPlan, selectCovering, spareFeeCoin, splitSendMessage } from "./pay.mjs";
 
 describe("faucet coinbase maturity", () => {
   it("spends ordinary coins and waits out fresh mining rewards", () => {
@@ -37,6 +37,21 @@ describe("a tab lock does not park the covering coin as the fee spare", () => {
     const lost = selectCovering(parked.map((row) => row.amount), want, feeReserve, 80, 40);
     assert.equal(lost.ok, false);
     assert.match(splitSendMessage(1n, 0n), /This wallet holds/);
+  });
+
+  it("caps the 87x reserve so a 5.51 tKAS tab can still lock 1 tKAS", () => {
+    const sompi = (tkas) => BigInt(Math.round(tkas * 1e8));
+    const have = sompi(5.50927189);
+    const want = sompi(1);
+    const fee = feeReserveFor(8700, have, want);
+    assert.equal(fee, sompi(2));
+    assert.equal(feeReserveFor(8700), sompi(2));
+    assert.equal(feeReserveFor(100), sompi(0.5));
+    const coins = [{ amount: have }];
+    const plan = selectCovering(coins.map((row) => row.amount), want, fee, 80, 40);
+    assert.equal(plan.ok, true);
+    const old = selectCovering(coins.map((row) => row.amount), want, 8700n * 250_000n, 80, 40);
+    assert.equal(old.ok, false);
   });
 });
 
