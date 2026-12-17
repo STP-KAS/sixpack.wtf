@@ -18,7 +18,7 @@ import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=6";
 import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=19";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
-import { AMM_PAIR, describeSwap, sideOf, sideName } from "./dex-pool.mjs?v=3";
+import { AMM_PAIR, describeSwap, shorlessQuoteForConvert, sideOf, sideName } from "./dex-pool.mjs?v=4";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -2794,6 +2794,24 @@ function swapNote(text, kind) {
   say(text, kind === "bad");
 }
 
+function paintShorlessLines(el, q) {
+  if (!el || !q) return;
+  const via =
+    q.via === "amm"
+      ? "Shorless DEX AMM."
+      : q.via === "ratio"
+        ? "Shorless DEX ratio pair."
+        : q.via === "instant"
+          ? "Shorless DEX: classroom euro is 1:1 with K Dollar."
+          : "Shorless DEX: live-price invoice. Put tKAS and K Dollar to swap on the AMM.";
+  el.innerHTML =
+    "<p><strong>YOU PAY</strong> " + esc(q.payLabel) + "</p>" +
+    "<p><strong>YOU RECEIVE</strong> " + esc(q.receiveLabel) + "</p>" +
+    "<p><strong>FIAT FACE</strong> " + esc(q.fiatFace) + "</p>" +
+    "<p>" + esc(q.slipLabel) + "</p>" +
+    '<p class="fine">' + esc(via) + "</p>";
+}
+
 function paintLockPreview() {
   const el = document.getElementById("lock-preview");
   if (!el) return;
@@ -2820,7 +2838,22 @@ function paintLockPreview() {
     el.textContent = formatTkas(sompi) + " tKAS shields about " + tag + " OLAF at " + price + ". 1.00 stays one dollar from that moment. The note stays in this browser.";
     return;
   }
-  el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. A later price does not change the lock. Not Kaspa Dollar. Not a stablecoin.";
+  try {
+    const q = shorlessQuoteForConvert({
+      dex: poolBook(),
+      sompi,
+      from: "kas",
+      to: "poc",
+      oracle: state.oracle,
+    });
+    paintShorlessLines(el, q);
+    const note = document.createElement("p");
+    note.className = "fine";
+    note.textContent = "Redeem returns this tKAS. A later price does not change the lock. Not Kaspa Dollar. Not a stablecoin.";
+    el.appendChild(note);
+  } catch (err) {
+    el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. A later price does not change the lock. Not Kaspa Dollar. Not a stablecoin.";
+  }
 }
 
 function raiseLockToMintFloor(sompi) {
@@ -4429,9 +4462,12 @@ async function lock(rail) {
     const got = body.cents == null || body.cents === "" ? "" : formatCents(body.cents);
     if (got) putRedeemAmount(got);
     const tx = paid ? " Tx " + paid.slice(0, 10) + "…." : "";
+    const linked = !buying && body.shorless && body.shorless.payLabel
+      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
+      : "";
     const landed = buying
       ? "Shielded. " + shown + " became " + (got || "OLAF") + " OLAF. The note stays in this browser."
-      : (got ? "Swapped. " + shown + " became " + got + " " + name + "." : "Swapped. " + shown + " locked into " + name + ".");
+      : (got ? "Swapped. " + shown + " became " + got + " " + name + "." + linked : "Swapped. " + shown + " locked into " + name + "." + linked);
     swapNote(settleLine(!!paid) + " " + landed + tx + " " + kind, "ok");
     await refreshAccount();
   } catch (err) {
@@ -6265,7 +6301,10 @@ async function sellPaper(rail) {
       state.home.papers = body.book;
     }
     punch("nod");
-    say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + ".");
+    const linked = body.shorless && body.shorless.payLabel
+      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
+      : "";
+    say("Sold " + (body.ticker || chosen.ticker) + " × " + String(body.shares || shares) + "." + linked);
     paintPaper();
     await refreshAccount();
   } finally {
@@ -7039,7 +7078,22 @@ function paintKdollarPreview() {
     el.textContent = formatTkas(sompi) + " tKAS is below 0.01 at this price. Lock more tKAS.";
     return;
   }
-  el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. Not Kaspa Dollar. Not a stablecoin.";
+  try {
+    const q = shorlessQuoteForConvert({
+      dex: poolBook(),
+      sompi,
+      from: "kas",
+      to: "poc",
+      oracle: state.oracle,
+    });
+    paintShorlessLines(el, q);
+    const note = document.createElement("p");
+    note.className = "fine";
+    note.textContent = "Redeem returns this tKAS. Not Kaspa Dollar. Not a stablecoin.";
+    el.appendChild(note);
+  } catch (err) {
+    el.textContent = formatTkas(sompi) + " tKAS becomes about " + tag + " K Dollar at " + price + ". Redeem returns this tKAS. Not Kaspa Dollar. Not a stablecoin.";
+  }
 }
 
 async function mintKdollarGo() {
@@ -7082,7 +7136,10 @@ async function mintKdollarSompi(sompi) {
       return;
     }
     const got = body.cents == null || body.cents === "" ? "" : formatCents(body.cents);
-    say(got ? "Minted " + got + " K Dollar from " + shown + ". Redeem returns this lock." : "Locked " + shown + " into K Dollar.");
+    const linked = body.shorless && body.shorless.payLabel
+      ? " YOU PAY " + body.shorless.payLabel + ". YOU RECEIVE " + body.shorless.receiveLabel + "."
+      : "";
+    say(got ? "Minted " + got + " K Dollar from " + shown + "." + linked + " Redeem returns this lock." : "Locked " + shown + " into K Dollar." + linked);
     await refreshAccount(true);
     if (state.mode === "mint") paintMint();
   } catch (err) {

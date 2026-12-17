@@ -60,7 +60,7 @@ import {
   applyDexMoveReserve,
   applyFiatSwap,
 } from "./ledger.mjs";
-import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, sideOf } from "./dex-pool.mjs";
+import { AMM_PAIR, describeSwap, getPair, quotePayForOut, readDex, shorlessQuoteForConvert, sideOf } from "./dex-pool.mjs";
 import { ACTION_CAP, ACTION_WINDOW_MS } from "./action-cap.mjs";
 import { BENCH, POST, REPOS } from "./links.mjs";
 import {
@@ -171,6 +171,28 @@ export function create1984Service(deps) {
       if (railChain.get(key) === settled) railChain.delete(key);
     });
     return next;
+  }
+
+  function attachShorless(body, input) {
+    if (!body) return body;
+    try {
+      const shorless = shorlessQuoteForConvert({
+        state,
+        sompi: input.sompi || 0n,
+        cents: input.cents || 0n,
+        from: input.from || "kas",
+        to: input.to || "poc",
+        oracle: input.usd,
+      });
+      return { ...body, shorless, quote: body.quote || shorless };
+    } catch {
+      return body;
+    }
+  }
+
+  function swapBody(result, quote) {
+    const tagged = quote && quote.payLabel ? { ...quote, via: quote.via || quote.kind || "amm" } : quote;
+    return { ...result, quote: tagged, shorless: tagged };
   }
 
   const pause = deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -607,7 +629,7 @@ export function create1984Service(deps) {
       }
       if (deps.pegLock) {
         const key = address.toLowerCase();
-        return sharePeg(key, String(body.rail || ""), sompi.toString(), () =>
+        const locked = await sharePeg(key, String(body.rail || ""), sompi.toString(), () =>
           openGuestLock({
             pegLock: deps.pegLock,
             guests,
@@ -625,6 +647,10 @@ export function create1984Service(deps) {
               }),
           })
         );
+        if (locked && locked.body) {
+          locked.body = attachShorless(locked.body, { sompi, from: "kas", to: "poc", usd });
+        }
+        return locked;
       }
       const paid = await guests.pay({ token: body.token, address, sompi });
       const seen = await waitPayment(address, paid.txid, sompi);
@@ -632,7 +658,7 @@ export function create1984Service(deps) {
         const out = applyConvert(state, { address, rail: body.rail, payment: seen, usdPerKas: usd }, deps.now());
         state = out.state;
         deps.save(state);
-        return { status: 200, body: out.result };
+        return { status: 200, body: attachShorless(out.result, { sompi, from: "kas", to: "poc", usd }) };
       });
     }
     if (pathname === "/api/1984/guest/stream/buy") {
@@ -923,14 +949,25 @@ export function create1984Service(deps) {
       if (out.result && out.result.needsConfirm) return { status: 409, body: out.result };
       state = out.state;
       deps.save(state);
+      const paidSompi = pay && pay.paid ? BigInt(pay.paid) : 0n;
+      const credited = BigInt((out.result && out.result.cents) || cents || 0);
       return {
         status: 200,
-        body: { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+        body: attachShorless(
+          { ...out.result, txids: prepaid && prepaid.txids, peg: !!(prepaid && prepaid.peg) },
+          rail === "kas"
+            ? { sompi: paidSompi, from: "kas", to: "poc", usd }
+            : { cents: credited, from: "poc", to: "kas", usd }
+        ),
       };
     });
   }
 
   async function sellPaper(address, body) {
+    let usd = null;
+    try {
+      usd = await price();
+    } catch (_) {}
     return await queue(async () => {
       const out = applyPaperSell(
         state,
@@ -939,7 +976,11 @@ export function create1984Service(deps) {
       );
       state = out.state;
       deps.save(state);
-      return { status: 200, body: out.result };
+      const credited = BigInt((out.result && out.result.cents) || 0);
+      return {
+        status: 200,
+        body: attachShorless(out.result, { cents: credited, from: "poc", to: "kas", usd }),
+      };
     });
   }
 
@@ -1379,7 +1420,7 @@ export function create1984Service(deps) {
       wantCents,
       oracle: usd,
     });
-    return { status: 200, body: { ok: true, ...quote } };
+    return { status: 200, body: { ok: true, ...quote, shorless: quote } };
   }
 
   function nativeAmount(side, raw) {
@@ -1528,7 +1569,7 @@ export function create1984Service(deps) {
           );
           state = out.state;
           deps.save(state);
-          return { status: 200, body: { ...out.result, quote } };
+          return { status: 200, body: swapBody(out.result, quote) };
         });
       }
     }
@@ -1549,7 +1590,7 @@ export function create1984Service(deps) {
         );
         state = out.state;
         deps.save(state);
-        return { status: 200, body: { ...out.result, quote } };
+        return { status: 200, body: swapBody(out.result, quote) };
       });
     }
 
@@ -1585,7 +1626,7 @@ export function create1984Service(deps) {
         }
         state = out.state;
         deps.save(state);
-        return { status: 200, body: { ...out.result, quote } };
+        return { status: 200, body: swapBody(out.result, quote) };
       });
     }
 
@@ -1612,7 +1653,7 @@ export function create1984Service(deps) {
         );
         state = out.state;
         deps.save(state);
-        return { status: 200, body: { ...out.result, quote } };
+        return { status: 200, body: swapBody(out.result, quote) };
       });
     }
     throw new Error("The Shorless DEX swaps tKAS, K Dollar, and classroom euro.");
@@ -2296,7 +2337,11 @@ export function create1984Service(deps) {
               : applyConvert(state, { address, rail, payment: pay, usdPerKas: usd }, now);
             state = out.state;
             deps.save(state);
-            return { status: 200, body: out.result };
+            const sompi = pay && pay.paid ? BigInt(pay.paid) : 0n;
+            return {
+              status: 200,
+              body: rail === "olaf" ? out.result : attachShorless(out.result, { sompi, from: "kas", to: "poc", usd }),
+            };
           });
         }
         if (pathname === "/api/1984/pool/put") {
@@ -2359,7 +2404,14 @@ export function create1984Service(deps) {
             const out = mintKusd(state, { address, payment: seen, usdPerKas: usd });
             state = out.state;
             deps.save(state);
-            return { status: 200, body: { ...out.result, account: publicAccount(state, address) } };
+            const sompi = seen && seen.paid ? BigInt(seen.paid) : 0n;
+            return {
+              status: 200,
+              body: attachShorless(
+                { ...out.result, account: publicAccount(state, address) },
+                { sompi, from: "kas", to: "poc", usd }
+              ),
+            };
           });
         }
         if (pathname === "/api/1984/kusd/send") {

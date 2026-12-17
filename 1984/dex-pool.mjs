@@ -442,6 +442,74 @@ export function describeSwap(input) {
   });
 }
 
+function dexBook(input) {
+  if (input && input.state) return readDex(input.state);
+  if (input && input.dex) return readDex({ dex: input.dex });
+  return readDex(input);
+}
+
+/** Link a bank lock, mint, or paper credit to Shorless YOU PAY / YOU RECEIVE.
+ * AMM when the pool has both sides. Live-price invoice when it is empty.
+ * Convert must still lock when the pool is empty.
+ */
+export function shorlessQuoteForConvert(input = {}) {
+  const from = sideOf(input.from || "kas");
+  const to = sideOf(input.to || "poc");
+  const oracle = input.oracle == null || input.oracle === "" ? null : input.oracle;
+  const paySompi = BigInt(input.sompi || input.paySompi || 0);
+  const payCents = BigInt(input.cents || input.payCents || 0);
+  const dex = dexBook(input);
+  try {
+    const quote = describeSwap({
+      dex,
+      from,
+      to,
+      paySompi: from === "kas" ? paySompi : 0n,
+      payCents: from === "kas" ? 0n : payCents,
+      oracle,
+    });
+    quote.via = quote.kind === "ratio" ? "ratio" : from !== "kas" && quote.instant ? "instant" : "amm";
+    quote.pair = quote.pair || AMM_PAIR;
+    quote.kind = quote.kind || "amm";
+    return quote;
+  } catch (err) {
+    const msg = String((err && err.message) || "");
+    if (!/empty|too small|Type an amount|cannot fill/i.test(msg)) throw err;
+    let inSompi = from === "kas" ? paySompi : 0n;
+    let inCents = from === "kas" ? 0n : payCents;
+    let outSompi = 0n;
+    let outCents = 0n;
+    if (from === "kas" && (to === "poc" || to === "fiat")) {
+      outCents = oracle != null && paySompi > 0n ? centsForSompi(paySompi, oracle) : 0n;
+    } else if ((from === "poc" || from === "fiat") && to === "kas") {
+      outSompi = oracle != null && payCents > 0n ? sompiForCents(payCents, oracle) : 0n;
+    } else if ((from === "poc" && to === "fiat") || (from === "fiat" && to === "poc")) {
+      inCents = payCents;
+      outCents = payCents;
+    }
+    const packed = packQuote({
+      from,
+      to,
+      paySompi: inSompi,
+      payCents: inCents,
+      receiveSompi: outSompi,
+      receiveCents: outCents,
+      oracle,
+      instant: from !== "kas",
+    });
+    packed.via = "oracle";
+    packed.pair = AMM_PAIR;
+    packed.kind = "invoice";
+    packed.emptyPool = /empty/i.test(msg);
+    packed.lines.unshift(
+      packed.emptyPool
+        ? "Shorless DEX: the pool is empty, so this lock uses the live-price invoice. Put tKAS and K Dollar to swap on the AMM."
+        : "Shorless DEX: this lock uses the live-price invoice."
+    );
+    return packed;
+  }
+}
+
 export function quoteTake(dex, shares) {
   const x = BigInt(dex.sompi || 0);
   const y = BigInt(dex.cents || 0);

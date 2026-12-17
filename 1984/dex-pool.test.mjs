@@ -11,6 +11,7 @@ import {
   quoteRatioOut,
   quoteRatioPay,
   quoteTake,
+  shorlessQuoteForConvert,
 } from "./dex-pool.mjs";
 import {
   applyDexBuy,
@@ -321,4 +322,29 @@ test("Sutton DexPair ratio is whole-lot exact and partial fills still meet the w
   );
   assert.equal(moved.result.from.id, "kas-fiat");
   assert.equal(BigInt(moved.result.dex.sompi), 10n * SOMPI);
+});
+
+test("a convert quote uses the AMM when the pool is filled and the live-price invoice when it is empty", () => {
+  const empty = shorlessQuoteForConvert({
+    state: { dex: { sompi: "0", cents: "0" } },
+    sompi: 20n * SOMPI,
+    oracle: 0.0215,
+  });
+  assert.equal(empty.via, "oracle");
+  assert.equal(empty.kind, "invoice");
+  assert.equal(empty.emptyPool, true);
+  assert.match(empty.payLabel, /tKAS/);
+  assert.match(empty.receiveLabel, /K Dollar/);
+  assert.ok(empty.lines.some((line) => line.startsWith("YOU PAY ")));
+  assert.ok(empty.lines.some((line) => line.startsWith("YOU RECEIVE ")));
+  assert.ok(BigInt(empty.receiveCents) > 0n);
+  const filled = shorlessQuoteForConvert({
+    dex: { sompi: String(20n * SOMPI), cents: "2000" },
+    sompi: 1n * SOMPI,
+    oracle: 0.0216,
+  });
+  assert.equal(filled.via, "amm");
+  assert.equal(filled.receiveCents, "95");
+  assert.match(filled.payLabel, /tKAS/);
+  assert.match(filled.receiveLabel, /K Dollar/);
 });

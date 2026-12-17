@@ -33,7 +33,16 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=219/);
+  assert.match(html, /1984\/client\.mjs\?v=220/);
+  assert.match(sliceFn(client, "paintShorlessLines"), /YOU PAY/);
+  assert.match(sliceFn(client, "paintShorlessLines"), /YOU RECEIVE/);
+  assert.match(sliceFn(client, "paintKdollarPreview"), /paintShorlessLines/);
+  assert.match(sliceFn(client, "paintKdollarPreview"), /shorlessQuoteForConvert/);
+  assert.match(sliceFn(client, "paintLockPreview"), /paintShorlessLines/);
+  assert.match(sliceFn(client, "paintLockPreview"), /shorlessQuoteForConvert/);
+  assert.match(sliceFn(client, "mintKdollarSompi"), /body\.shorless/);
+  assert.match(service, /attachShorless/);
+  assert.match(service, /shorlessQuoteForConvert/);
 });
 
 test("the classroom pool stores tKAS and K Dollar beside the Shorless vault", () => {
@@ -66,6 +75,8 @@ test("the classroom pool stores tKAS and K Dollar beside the Shorless vault", ()
 test("a bank swap below 0.01 raises YOU PAY to the live-price floor", () => {
   assert.match(sliceFn(client, "paintLockPreview"), /Need at least/);
   assert.match(sliceFn(client, "paintLockPreview"), /Swap uses that floor/);
+  assert.match(sliceFn(client, "paintLockPreview"), /paintShorlessLines/);
+  assert.match(sliceFn(client, "paintShorlessLines"), /YOU PAY/);
   const raise = sliceFn(client, "raiseLockToMintFloor");
   assert.match(raise, /sompiForCents\(1n/);
   assert.match(sliceFn(client, "lock"), /raiseLockToMintFloor\(sompi\)/);

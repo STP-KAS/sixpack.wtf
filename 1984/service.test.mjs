@@ -89,6 +89,9 @@ test("one tKAS locks five cents, and redeeming one ledger tag does not", async (
   assert.equal(locked.body.cents, "5");
   assert.equal(read().accounts[USER].poc, "5");
   assert.equal(read().accounts[USER].pocBacked, "5");
+  assert.ok(locked.body.shorless);
+  assert.match(locked.body.shorless.payLabel, /tKAS/);
+  assert.match(locked.body.shorless.receiveLabel, /K Dollar/);
   const tooMuch = await svc.handle({
     method: "POST",
     pathname: "/api/1984/redeem",
