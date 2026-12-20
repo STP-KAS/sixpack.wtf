@@ -270,7 +270,7 @@ async function readQuote(rpc) {
   const quoted = withTimeout(rpc.getFeeEstimate({}), PEG_FEE_MS, "The Testnet-10 node stalled.");
   const info = withTimeout(rpc.getInfo({}), PEG_FEE_MS, "The Testnet-10 node stalled.").catch(() => null);
   const [estimate, live] = await Promise.all([quoted, info]);
-  return quoteFromEstimate(estimate, Number(live && live.mempoolSize) || 0);
+  return quoteFromEstimate(estimate, live && live.mempoolSize != null ? Number(live.mempoolSize) : undefined);
 }
 
 async function secondQuote(kaspa) {
@@ -292,7 +292,7 @@ async function secondQuote(kaspa) {
 function storeFee(now, plan, agreed) {
   feeCache = { at: now, rate: plan.rate, normal: agreed.normal, agreed };
   if (plan.congested || agreed.outlier) {
-    console.error("square-fee rate=" + plan.rate + " normal=" + agreed.normal + " mempool=" + agreed.mempool + " outlier=" + (agreed.outlier ? 1 : 0));
+    console.error("square-fee rate=" + plan.rate + " normal=" + agreed.normal + " priority=" + agreed.priority + " mempool=" + agreed.mempool + " by=" + plan.congestedBy + " outlier=" + (agreed.outlier ? 1 : 0));
   }
   return plan.rate;
 }

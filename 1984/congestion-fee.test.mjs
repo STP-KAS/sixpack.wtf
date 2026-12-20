@@ -6,6 +6,7 @@ import {
   agreeNodes,
   feeWithinCap,
   mempoolFull,
+  quoteFromEstimate,
   replacementRefused,
   scriptUnitsForSigops,
   squarePlan,
@@ -86,4 +87,37 @@ test("a full mempool is congestion, and the fee stops at 20 tKAS", () => {
   assert.equal(replacementRefused(new Error("already spent in the mempool")), true);
   assert.equal(replacementRefused(new Error("transaction was already accepted by the consensus")), true);
   assert.equal(replacementRefused(new Error("script units exceeded")), false);
+});
+
+test("v2.3.0 omitted mempoolSize still flags congestion and escalates when getFeeEstimate rises", () => {
+  const calm = quoteFromEstimate({ normalBuckets: [{ feerate: 100 }], priorityBucket: { feerate: 100 } }, undefined);
+  assert.equal(calm.mempoolKnown, false);
+  assert.equal(calm.mempool, 0);
+  const calmAgreed = agreeNodes([calm], 100);
+  const calmPlan = squarePlan(calmAgreed, 0);
+  assert.equal(calmPlan.congested, false);
+  assert.equal(calmPlan.congestedBy, "none");
+  assert.equal(calmPlan.rate, 8700);
+
+  const burst = quoteFromEstimate(
+    { normalBuckets: [{ feerate: 168.96 }], priorityBucket: { feerate: 279.62 } },
+    undefined
+  );
+  assert.equal(burst.mempoolKnown, false);
+  assert.equal(burst.mempool, 0);
+  const burstAgreed = agreeNodes([burst], 100);
+  const burstPlan = squarePlan(burstAgreed, 0);
+  assert.equal(burstPlan.congested, true);
+  assert.equal(burstPlan.congestedBy, "fee_estimate");
+  assert.equal(burstPlan.rate, Math.ceil(168.96 * 87));
+
+  const prioOnly = quoteFromEstimate(
+    { normalBuckets: [{ feerate: 100 }], priorityBucket: { feerate: 200 } },
+    0
+  );
+  assert.equal(prioOnly.mempoolKnown, true);
+  const prioPlan = squarePlan(agreeNodes([prioOnly], 100), 0);
+  assert.equal(prioPlan.congested, true);
+  assert.equal(prioPlan.congestedBy, "fee_estimate");
+  assert.equal(prioPlan.rate, 8700);
 });

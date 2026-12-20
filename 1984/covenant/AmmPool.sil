@@ -1,0 +1,49 @@
+pragma silverscript ^0.1.0;
+
+// Constant-product AMM pool covenant for 1984/dex-pool.mjs on Kaspa Testnet-10.
+// Enforces constant-product invariant with configurable LP fee (feeBps in 0..9999),
+// self-continuation via validateOutputState, carrier floor, and owner-signed LP close.
+contract AmmPool(
+    pubkey lpOwner,
+    int initTokenReserve,
+    int feeBps
+) {
+    int tokenReserve = initTokenReserve;
+
+    entry swap(int nextToken) {
+        require(tx.outputs.length >= 1);
+        int curKas = tx.inputs[this.activeInputIndex].value;
+        int nextKas = tx.outputs[0].value;
+        require(curKas > 0);
+        require(tokenReserve > 0);
+        require(nextKas >= 20000000);
+        require(nextToken > 0);
+        require(feeBps >= 0);
+        require(feeBps < 10000);
+
+        if (nextKas > curKas) {
+            // User pays tKAS into pool, receives token out
+            require(nextToken < tokenReserve);
+            int dx = nextKas - curKas;
+            int dxEff = (dx * (10000 - feeBps)) / 10000;
+            require(dxEff > 0);
+            require((curKas + dxEff) * nextToken >= curKas * tokenReserve);
+        } else {
+            // User pays token into pool, receives tKAS out
+            require(nextKas < curKas);
+            require(nextToken > tokenReserve);
+            int dy = nextToken - tokenReserve;
+            int dyEff = (dy * (10000 - feeBps)) / 10000;
+            require(dyEff > 0);
+            require(nextKas * (tokenReserve + dyEff) >= curKas * tokenReserve);
+        }
+
+        validateOutputState(0, State {
+            tokenReserve: nextToken
+        });
+    }
+
+    entry close(sig ownerSig) {
+        require(checkSig(ownerSig, lpOwner));
+    }
+}
