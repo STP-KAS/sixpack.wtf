@@ -152,9 +152,9 @@
       status: "Live path",
       who: "You run them",
       lane: "onboard",
-      keys: ["tool", "simulate", "github", "kgas", "manual", "faucet", "mine", "nda", "closed", "private"],
-      bench: "Public Testnet 10, or a closed node if the work is NDA.",
-      blurb: "How, after the what and the why: public Testnet 10. If the work is NDA or closed-business, run your own closed node and simulate. Never a seed on this site.",
+      keys: ["tool", "simulate", "github", "kgas", "manual", "faucet", "mine", "nda", "closed", "private", "devnet", "dev net"],
+      bench: "Public Testnet 10, or a closed DEV net if the work is NDA.",
+      blurb: "How, after the what and the why: public Testnet 10. If the work is NDA or closed-business, run your own closed DEV net and simulate. Never a seed on this site.",
       git: [
         ["Faucet / mine prompt", "https://sixpack.wtf/faucet.html"],
         ["rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
@@ -190,7 +190,7 @@
     branch: "Odoo community ERP; SpaceX, Tesla, and the companies around them",
     does: "Invoices, lots, and journals sit in Odoo. The question is whether a public proof-of-work clock can sit next to those factories as a seal, not as a product those firms already run.",
     know: "GHOSTDAG is live. DAGKnight is proposed. Odoo 19.0 has no Kaspa payment module. The PoW rails repo is a reading, not a trial at those companies.",
-    want: "See whether a public proof-of-work clock can sit next to those factories as a seal we can verify. If the work were NDA, we would simulate on a closed node, not on public Testnet 10.",
+    want: "See whether a public proof-of-work clock can sit next to those factories as a seal we can verify. If the work were NDA, we would simulate on a closed DEV net, not on public Testnet 10.",
   };
 
   const hillsOnboard = document.getElementById("pl-hills-onboard");
@@ -274,7 +274,7 @@
       "kaspa.org is the main Kaspa website. This kind of path is not done properly there. It would be interesting there when the rails are no longer draft, and when each rail has a copyable bench like tic-tac-toe for vProgs.",
       "Nothing is for sale. This is not Kaspa core speaking.",
       "They give the what and the why. You sketch the how: which rail, which copyable bench, then where to try it.",
-      "Default how: public Testnet 10. If the work is NDA or closed-business, they run their own closed node and simulate. Do not put secrets on a public testnet.",
+      "Default how: public Testnet 10. If the work is NDA or closed-business, they run their own closed DEV net and simulate. Do not put secrets on a public testnet.",
       "Rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs pattern. A rail with no bench is not ready to hand to a user. This page is not that job.",
       "Never ask for a seed.",
       "",
@@ -292,7 +292,7 @@
     hills.forEach(function (h) {
       lines.push("- " + h.title + " [" + h.status + "] " + h.blurb + " " + (h.bench ? "Bench: " + h.bench : "Needs a public copyable bench."));
     });
-    lines.push("", "How (sketch): (1) name the rail, (2) name the bench if one exists, (3) public Testnet 10 unless NDA/closed-business, then a closed node. vProgs has tic-tac-toe. DAGKnight still needs a bench. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. Repeat that this page is not a benchmark and should not be used.");
+    lines.push("", "How (sketch): (1) name the rail, (2) name the bench if one exists, (3) public Testnet 10 unless NDA/closed-business, then a closed DEV net. vProgs has tic-tac-toe. DAGKnight still needs a bench. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. Repeat that this page is not a benchmark and should not be used.");
     return lines.join("\n");
   }
   function packFor(b, extra, hills) {
@@ -304,7 +304,7 @@
       "A sketch of how a plug-and-play Kaspa path could work. kaspa.org does not do this properly yet.",
       "Interesting to investigate on kaspa.org when the rails are no longer draft, and when each rail has a bench like tic-tac-toe for vProgs.",
       "They give the what and the why. This sketch is the how.",
-      "How: public Testnet 10. If NDA or closed-business, a closed node to simulate. Do not put secrets on a public testnet.",
+      "How: public Testnet 10. If NDA or closed-business, a closed DEV net to simulate. Do not put secrets on a public testnet.",
       "Rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs example.",
       "Nothing is for sale. Never a seed.",
       "",
@@ -376,7 +376,7 @@
     const drafts = onboard.filter(function (h) { return h.draft; });
     const hasToe = hills.some(function (h) { return h.id === "vprogs"; });
     let body =
-      "<div class=\"pl-card\"><p>Don't use this. If you landed here by accident, leave. This is not the goal of sixpack.wtf. Raw idea. For fun only. It does not work. Do not take it seriously. Nothing is for sale.</p><p>You gave the what and the why. Below is a sketch of the how. Default: public Testnet 10. If the work is NDA or closed-business, run your own closed node and simulate. Do not put secrets on a public testnet.</p>";
+      "<div class=\"pl-card\"><p>Don't use this. If you landed here by accident, leave. This is not the goal of sixpack.wtf. Raw idea. For fun only. It does not work. Do not take it seriously. Nothing is for sale.</p><p>You gave the what and the why. Below is a sketch of the how. Default: public Testnet 10. If the work is NDA or closed-business, run your own closed DEV net and simulate. Do not put secrets on a public testnet.</p>";
     if (hasToe) {
       body += "<p>Tic-tac-toe is the vProgs bench: a functioning path you can copy. That does not make this page a benchmark.</p>";
     }
