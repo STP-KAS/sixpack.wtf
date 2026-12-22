@@ -7,7 +7,8 @@
       who: "Kaspa core",
       keys: ["node", "kaspad", "rusty", "miner", "wallet", "sync", "rpc", "testnet", "mainnet", "infra"],
       lane: "onboard",
-      blurb: "The node is the base. Run it, sync it, talk to it. Everything else sits on this.",
+      bench: "rusty-kaspa — run the node. Default how-to.",
+      blurb: "The node rail. Default how to use Kaspa: run kaspad, sync, talk to it. Everything else sits on this.",
       git: [
         ["kaspanet/rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
         ["docs.kaspa.org", "https://docs.kaspa.org/"],
@@ -20,7 +21,8 @@
       who: "Kaspa core",
       keys: ["ghostdag", "phantom", "blockdag", "kaspanet", "pow", "proof of work", "bps"],
       lane: "onboard",
-      blurb: "Programmable high-frequency proof of work. This is the live consensus, not DAGKnight.",
+      bench: "the live network. Default Kaspa.",
+      blurb: "The consensus rail. Programmable high-frequency proof of work. Live. Not DAGKnight.",
       git: [
         ["kaspa.org", "https://kaspa.org"],
         ["kaspaexplained.com", "https://kaspaexplained.com/"],
@@ -35,7 +37,7 @@
       keys: ["dagknight", "kip-2", "kip2", "confirmation", "latency", "sutton", "governance", "responsive", "urgent"],
       lane: "onboard",
       draft: true,
-      blurb: "KIP-2. Still a draft. Not live. Urgent core work. A testnet is a target, not a date on this page.",
+      blurb: "The confirmation rail. KIP-2. Still a draft. Not live. Needs a public copyable bench when it exists.",
       git: [
         ["KIP-2", "https://github.com/kaspanet/kips/blob/master/kip-0002.md"],
         ["rusty-kaspa dagknight branch", "https://github.com/kaspanet/rusty-kaspa/tree/dagknight"],
@@ -48,7 +50,7 @@
       who: "Kaspa core",
       keys: ["covenant", "kip-20", "kip20", "token", "kcc", "lock", "script", "lineage"],
       lane: "onboard",
-      blurb: "L1 lineage tools. A coin can prove where it came from without dragging the whole ancestor list. Tokens and locks sit on this.",
+      blurb: "The covenant rail. L1 lineage. Specs exist. Still needs a copyable functioning bench in the tic-tac-toe sense.",
       git: [
         ["kaspanet/kips", "https://github.com/kaspanet/kips"],
         ["kaspanet/kccs", "https://github.com/kaspanet/kccs"],
@@ -62,7 +64,8 @@
       keys: ["vprog", "vprogs", "tic", "tac", "toe", "tictactoe", "game", "guest", "based", "rollup", "app", "kgas"],
       lane: "onboard",
       draft: true,
-      blurb: "Still a draft. The published application bench is tic-tac-toe. Copy that path. You can build other apps.",
+      bench: "tic-tac-toe — a functioning vprog. Copy the code. Change a little for your case.",
+      blurb: "The application rail. Still a draft. The bench is tic-tac-toe: you can see it work, copy the code, adapt it.",
       git: [
         ["kaspanet/vprogs", "https://github.com/kaspanet/vprogs"],
         ["vprog-tictactoe", "https://github.com/biryukovmaxim/vprog-tictactoe"],
@@ -76,7 +79,7 @@
       who: "This desk. Not Kaspa core.",
       lane: "desk",
       keys: ["rail", "1984", "till", "shop", "invoice", "classroom", "square", "pocencept", "kusdt", "olaf"],
-      blurb: "Four ways to pay on a Testnet-10 square. tKAS the coin, two KCC-20 tags, one private note. A test, not a product.",
+      blurb: "This desk's classroom test on Testnet 10. Not a Kaspa core bench.",
       git: [
         ["Rails", "https://sixpack.wtf/rails-why.html"],
         ["1984 square", "https://sixpack.wtf/1984.html"],
@@ -150,7 +153,8 @@
       who: "You run them",
       lane: "onboard",
       keys: ["tool", "simulate", "github", "kgas", "manual", "faucet", "mine"],
-      blurb: "Go to Testnet 10. Run a node. Mine your own tKAS. Read the GitHub manuals. Simulate before mainnet. Never a seed on this site.",
+      bench: "Testnet 10 — run a node, mine your own tKAS. Default how-to.",
+      blurb: "Default how to try Kaspa: Testnet 10, a node, your own tKAS. Never a seed on this site.",
       git: [
         ["Faucet / mine prompt", "https://sixpack.wtf/faucet.html"],
         ["rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
@@ -201,6 +205,9 @@
   const history = [];
   let brief = null;
 
+  function benchNote(h) {
+    return h.bench ? "Bench: " + h.bench : "Needs a public copyable bench.";
+  }
   HILLS.forEach(function (h) {
     const li = document.createElement("li");
     li.innerHTML =
@@ -212,6 +219,8 @@
       h.who +
       "</span><p>" +
       h.blurb +
+      "</p><p>" +
+      benchNote(h) +
       "</p>";
     (h.lane === "onboard" ? hillsOnboard : hillsDesk).append(li);
   });
@@ -262,7 +271,7 @@
       "This page is a raw idea on sixpack.wtf. It is not a benchmark. It does not work. Do not take it seriously.",
       "The right place for this kind of path is kaspa.org, the main Kaspa website, if there is consensus. This site is not that place.",
       "Nothing is for sale. This is not Kaspa core speaking.",
-      "If you still sketch: onboard rails come from Kaspa core and contributors. Label drafts as drafts. Tic-tac-toe is a published vprog path, not a reason to use this page.",
+      "If you still sketch: rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs pattern: a functioning path you can see, copy, and adapt. A rail with no bench is not ready to hand to a user. This page is not that job.",
       "Never ask for a seed.",
       "",
       "Company: " + (b.company || "(none)"),
@@ -277,9 +286,9 @@
     }
     lines.push("", "Matched hills:");
     hills.forEach(function (h) {
-      lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
+      lines.push("- " + h.title + " [" + h.status + "] " + h.blurb + " " + (h.bench ? "Bench: " + h.bench : "Needs a public copyable bench."));
     });
-    lines.push("", "If you sketch anyway: (1) Testnet 10, (2) which git to open first, (3) what not to weld. Prefer rusty-kaspa, GHOSTDAG, covenants, and the tic-tac-toe vprog path. DAGKnight is still a draft. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. Repeat that this page is not a benchmark and should not be used.");
+    lines.push("", "If you sketch anyway: (1) Testnet 10, (2) which git to open first, (3) which rail has a bench you can copy. vProgs has tic-tac-toe. DAGKnight still needs a bench. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. Repeat that this page is not a benchmark and should not be used.");
     return lines.join("\n");
   }
   function packFor(b, extra, hills) {
@@ -289,6 +298,7 @@
       "Raw idea. Nothing concrete. Not a benchmark. Don't use it. It does not work.",
       "If you landed here by accident, leave. Do not take this seriously.",
       "The right place is kaspa.org, the main Kaspa website, if there is consensus. sixpack.wtf is not that place.",
+      "The idea: rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs example.",
       "Nothing is for sale. Never a seed.",
       "",
       "Company: " + (b.company || "(none)"),
@@ -303,7 +313,7 @@
     }
     lines.push("", "Matched hills:");
     hills.forEach(function (h) {
-      lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
+      lines.push("- " + h.title + " [" + h.status + "] " + h.blurb + " " + (h.bench ? "Bench: " + h.bench : "Needs a public copyable bench."));
     });
     lines.push("", "Links:");
     const always = [
@@ -344,7 +354,7 @@
     function items(list) {
       return list
         .map(function (h) {
-          return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + "</li>";
+          return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + " " + (h.bench ? "Bench: " + h.bench : "Needs a public copyable bench.") + "</li>";
         })
         .join("");
     }
@@ -360,7 +370,11 @@
     let body =
       "<div class=\"pl-card\"><p>Don't use this. Raw idea. Nothing concrete. Not a benchmark. It does not work. The right place would be <a href=\"https://kaspa.org\">kaspa.org</a>, the main Kaspa website. This site is not that place. Do not take it seriously. Nothing is for sale.</p>";
     if (hasToe) {
-      body += "<p>Tic-tac-toe is a published vprog path. That does not make this page a benchmark.</p>";
+      body += "<p>Tic-tac-toe is the vProgs bench: a functioning path you can copy. That does not make this page a benchmark.</p>";
+    }
+    const need = onboard.filter(function (h) { return !h.bench; });
+    if (need.length) {
+      body += "<p>Rails that still need a copyable bench: " + need.map(function (h) { return h.title; }).join("; ") + ".</p>";
     }
     if (onboard.length) {
       body += "<h3>Sketch notes (not a benchmark)</h3><ul>" + items(onboard) + "</ul>";
