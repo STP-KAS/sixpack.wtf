@@ -12,6 +12,7 @@
     { href: "1984.html", files: ["1984.html", "kworld.html"], label: "1984" },
     { href: "revisited.html", files: ["revisited.html"], label: "1984 revisited" },
     { href: "grok.html", files: ["grok.html"], label: "SI helpdesk" },
+    { href: "play.html", files: ["play.html"], label: "Play" },
     { href: "help.html", files: ["help.html"], label: "Help" },
     { href: "disclaimer.html", files: ["disclaimer.html"], label: "Disclaimer", mobile: true },
   ];
@@ -49,7 +50,7 @@
   }
   if (root) {
     if (file === "help.html") load(root + "sources.js?v=42");
-    if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html") load(root + "intro.js?v=18");
+    if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html") load(root + "intro.js?v=18");
   }
 
   if (!document.getElementById("disc")) {

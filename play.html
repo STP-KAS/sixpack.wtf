@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Play — sixpack.wtf</title>
+  <meta name="description" content="Raw plug-and-play Kaspa hills for a company brief. Not a product. Nothing for sale. Not Kaspa core.">
+  <link rel="canonical" href="https://sixpack.wtf/play.html">
+  <link rel="stylesheet" href="site.css?v=30">
+  <link rel="stylesheet" href="grok.css?v=7">
+  <link rel="stylesheet" href="play.css?v=1">
+  <script>document.documentElement.classList.add("intro-done");</script>
+</head>
+<body class="grok-page play-page">
+<header class="top">
+  <a class="wordmark" href="./">sixpack.wtf</a>
+  <nav data-site-nav></nav>
+</header>
+<div class="gk-app">
+  <div class="gk-bar">
+    <div class="gk-brand">
+      <span class="gk-dot" aria-hidden="true"></span>
+      <strong>Play</strong>
+      <span class="gk-pill">plug and play, raw</span>
+    </div>
+    <div class="gk-bar-actions">
+      <button type="button" class="gk-ghost" id="pl-about">About</button>
+      <button type="button" class="gk-ghost" id="pl-new">New brief</button>
+    </div>
+  </div>
+  <p class="gk-slow">This is a raw idea. Not a finished product. Nothing is for sale. Kaspa core did not ask for this page. Use your own model with the prompt this page writes.</p>
+  <div class="gk-thread" id="pl-thread">
+    <div class="gk-empty" id="pl-empty">
+      <h1>Say what the company needs.</h1>
+      <p>Kaspa is programmable high-frequency proof of work. The hills below are what people are building: some live, some draft, some classroom benches. This desk does not sell tokens and does not sell Kaspa. It points at solutions. Fill the brief. The conversation stays in this browser and grows as you add more.</p>
+      <form class="pl-form" id="pl-brief">
+        <label>Company <input id="pl-co" name="company" maxlength="120" placeholder="Example: North mill, a three-person shop"></label>
+        <label>Branch <input id="pl-br" name="branch" maxlength="120" placeholder="Example: logistics, games, payments, research"></label>
+        <label>What you do <textarea id="pl-do" name="does" rows="2" maxlength="600" placeholder="Example: we settle invoices between two warehouses twice a day"></textarea></label>
+        <label>What you know about Kaspa <textarea id="pl-know" name="know" rows="2" maxlength="600" placeholder="Example: we have heard of GHOSTDAG; we have not run a node"></textarea></label>
+        <label>What you want <textarea id="pl-want" name="want" rows="2" maxlength="600" placeholder="Example: a testnet path we can copy, then a prompt for our own model"></textarea></label>
+        <button type="submit" class="pl-go">Start</button>
+      </form>
+      <h2 class="pl-hills-title">Hills</h2>
+      <ul class="pl-hills" id="pl-hills"></ul>
+    </div>
+    <div class="gk-log" id="pl-log" hidden></div>
+  </div>
+  <p class="gk-status" id="pl-status" hidden></p>
+  <form class="gk-composer" id="pl-form">
+    <label class="sr-only" for="pl-q">Add to the brief</label>
+    <textarea id="pl-q" rows="1" maxlength="4000" placeholder="Add a constraint, a stack, or a question…" enterkeyhint="send"></textarea>
+    <button type="submit" class="gk-send" id="pl-send" aria-label="Send">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 5l-6.5 6.5 1.4 1.4L11 9.8V19h2V9.8l4.1 3.1 1.4-1.4z"/></svg>
+    </button>
+  </form>
+  <p class="gk-foot">Not Kaspa core. Not a sale. Copy the prompt into your own model. Benches: tic-tac-toe vprog, classroom rails. <a href="grok.html">SI helpdesk</a> is a separate slow test. Never a seed.</p>
+</div>
+<div class="gk-modal" id="pl-modal" hidden>
+  <div class="gk-modal-card" role="dialog" aria-modal="true" aria-labelledby="pl-modal-title">
+    <div class="gk-modal-head">
+      <h2 id="pl-modal-title">What this is</h2>
+      <button type="button" class="gk-ghost" id="pl-modal-x" aria-label="Close">×</button>
+    </div>
+    <p>A raw plug-and-play sketch. A company writes who they are, the branch they work in, what they do, what they already know about Kaspa, and what they want. This page matches that brief to public hills, writes a prompt, and points at the git that actually exists.</p>
+    <p>Kaspad, kaspanet, GHOSTDAG, covenants, and the vprog tic-tac-toe bench come from Kaspa core and contributors. DAGKnight is still a proposal (KIP-2). Classroom rails, the 1984 square, and kas-vault-lab are this desk’s tests. They are not Kaspa core and they are not a product.</p>
+    <p>A benchmark means a path someone else can copy and attack. Tic-tac-toe is the vprog example. Rails were exercised on Testnet 10. More benches should be added. You can build other hills. The published benches are the ones this page treats as the secure starting set.</p>
+    <p>This desk does not back Kaspa Dollar the product. There is no Kaspa Dollar mint here. Use Testnet 10. Run a node. Never paste a seed.</p>
+    <p>Experimental. Intentions are good; thought process is questionable. Sorry for the time.</p>
+    <p class="meta">Sources: <a href="https://kaspa.org">kaspa.org</a> · <a href="https://kaspaexplained.com/">kaspaexplained.com</a> · <a href="https://github.com/kaspanet/rusty-kaspa">kaspanet/rusty-kaspa</a> · <a href="https://github.com/kaspanet/kips">kaspanet/kips</a> · <a href="https://github.com/kaspanet/vprogs">kaspanet/vprogs</a> · <a href="https://github.com/biryukovmaxim/vprog-tictactoe">vprog-tictactoe</a> · <a href="https://github.com/STP-KAS/kaspa-master-file">kaspa-master-file</a> · <a href="https://github.com/STP-KAS/kas-vault-lab">kas-vault-lab</a> · <a href="https://github.com/STP-KAS/tn-master">tn-master</a></p>
+  </div>
+</div>
+<script src="nav.js?v=75"></script>
+<script src="play.js?v=1"></script>
+</body>
+</html>
