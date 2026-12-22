@@ -6,6 +6,7 @@
       status: "Live",
       who: "Kaspa core",
       keys: ["node", "kaspad", "rusty", "miner", "wallet", "sync", "rpc", "testnet", "mainnet", "infra"],
+      lane: "onboard",
       blurb: "The node is the base. Run it, sync it, talk to it. Everything else sits on this.",
       git: [
         ["kaspanet/rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
@@ -18,6 +19,7 @@
       status: "Live",
       who: "Kaspa core",
       keys: ["ghostdag", "phantom", "blockdag", "kaspanet", "pow", "proof of work", "bps"],
+      lane: "onboard",
       blurb: "Programmable high-frequency proof of work. This is the live consensus, not DAGKnight.",
       git: [
         ["kaspa.org", "https://kaspa.org"],
@@ -28,10 +30,12 @@
     {
       id: "dagknight",
       title: "DAGKnight",
-      status: "Proposed",
+      status: "Draft",
       who: "Kaspa core — Michael Sutton, Yonatan Sompolinsky",
-      keys: ["dagknight", "kip-2", "kip2", "confirmation", "latency", "sutton", "governance", "responsive"],
-      blurb: "KIP-2. Not live. Drops the fixed delay guess. Urgent core work. A testnet is a target, not a date on this page.",
+      keys: ["dagknight", "kip-2", "kip2", "confirmation", "latency", "sutton", "governance", "responsive", "urgent"],
+      lane: "onboard",
+      draft: true,
+      blurb: "KIP-2. Still a draft. Not live. Urgent core work. A testnet is a target, not a date on this page.",
       git: [
         ["KIP-2", "https://github.com/kaspanet/kips/blob/master/kip-0002.md"],
         ["rusty-kaspa dagknight branch", "https://github.com/kaspanet/rusty-kaspa/tree/dagknight"],
@@ -43,6 +47,7 @@
       status: "Live building block",
       who: "Kaspa core",
       keys: ["covenant", "kip-20", "kip20", "token", "kcc", "lock", "script", "lineage"],
+      lane: "onboard",
       blurb: "L1 lineage tools. A coin can prove where it came from without dragging the whole ancestor list. Tokens and locks sit on this.",
       git: [
         ["kaspanet/kips", "https://github.com/kaspanet/kips"],
@@ -52,10 +57,12 @@
     {
       id: "vprogs",
       title: "vProgs · tic-tac-toe bench",
-      status: "Prototype bench",
-      who: "Contributors (hmoog, Maxim). Not a product.",
+      status: "Draft bench",
+      who: "Kaspa contributors (hmoog, Maxim)",
       keys: ["vprog", "vprogs", "tic", "tac", "toe", "tictactoe", "game", "guest", "based", "rollup", "app", "kgas"],
-      blurb: "The copyable application bench. A game on a based rollup. Secure starting set means: this path exists, it is public, and it can be attacked. You can build other apps.",
+      lane: "onboard",
+      draft: true,
+      blurb: "Still a draft. The published application bench is tic-tac-toe. Copy that path. You can build other apps.",
       git: [
         ["kaspanet/vprogs", "https://github.com/kaspanet/vprogs"],
         ["vprog-tictactoe", "https://github.com/biryukovmaxim/vprog-tictactoe"],
@@ -67,6 +74,7 @@
       title: "Classroom rails (1984)",
       status: "Classroom",
       who: "This desk. Not Kaspa core.",
+      lane: "desk",
       keys: ["rail", "1984", "till", "shop", "invoice", "classroom", "square", "pocencept", "kusdt", "olaf"],
       blurb: "Four ways to pay on a Testnet-10 square. tKAS the coin, two KCC-20 tags, one private note. A test, not a product.",
       git: [
@@ -80,6 +88,7 @@
       title: "Classroom DEX",
       status: "Classroom",
       who: "This desk. Analog only.",
+      lane: "desk",
       keys: ["dex", "swap", "amm", "exchange", "shorless", "pool"],
       blurb: "A Testnet-10 swap analog on the square. It is a classroom path, not an exchange product.",
       git: [
@@ -92,6 +101,7 @@
       title: "Vault lab",
       status: "Study",
       who: "This desk. Not a stablecoin.",
+      lane: "desk",
       keys: ["vault", "peg", "oracle", "study", "kvot"],
       blurb: "A public study of vault and vote shapes on Testnet 10. We are not claiming a stablecoin. There is no Kaspa Dollar mint on this network.",
       git: [["kas-vault-lab", "https://github.com/STP-KAS/kas-vault-lab"]],
@@ -101,6 +111,7 @@
       title: "Origin / OTS / PQ vault notes",
       status: "Research",
       who: "Core research plus this desk’s notes",
+      lane: "desk",
       keys: ["ots", "origin", "timestamp", "pq", "post-quantum", "winternitz", "vault recovery"],
       blurb: "Experimental native-KAS vault research using current covenants. Read the public repo. Do not treat a note as a release.",
       git: [
@@ -113,6 +124,8 @@
       title: "Kaspa Dollar research",
       status: "Research",
       who: "Public roadmap, not this desk",
+      lane: "desk",
+      draft: true,
       keys: ["dollar", "stable", "ksd", "stablecoin", "issuer"],
       blurb: "Public research exists. This desk does not back Kaspa Dollar the product. There is no mint here. Do not fundraise from this page.",
       git: [["kaspa-master-file", "https://github.com/STP-KAS/kaspa-master-file"]],
@@ -122,6 +135,7 @@
       title: "SI helpdesk",
       status: "Test",
       who: "This desk. Slow. Use your own model.",
+      lane: "desk",
       keys: ["si", "llm", "helpdesk", "chat", "model", "grok"],
       blurb: "A feed-trained Kaspa desk. It was a test. Prefer the prompt this page writes, in your own model.",
       git: [
@@ -134,6 +148,7 @@
       title: "Testnet tools",
       status: "Live path",
       who: "You run them",
+      lane: "onboard",
       keys: ["tool", "simulate", "github", "kgas", "manual", "faucet", "mine"],
       blurb: "Go to Testnet 10. Run a node. Mine your own tKAS. Read the GitHub manuals. Simulate before mainnet. Never a seed on this site.",
       git: [
@@ -147,6 +162,7 @@
       title: "Odoo ERP study",
       status: "Study",
       who: "This desk. Not Odoo SA. Not Kaspa core.",
+      lane: "desk",
       keys: ["odoo", "erp", "accounting", "payment provider", "subsidiary", "journal", "invoice"],
       blurb: "A sourced gap study of Kaspa next to Odoo community 19.0. No Kaspa module in that tree. A reading, not a product.",
       git: [["STP-KAS/kaspa-odoo", "https://github.com/STP-KAS/kaspa-odoo"]],
@@ -156,6 +172,7 @@
       title: "PoW rails · SpaceX / Tesla reading",
       status: "Study",
       who: "This desk. Not those companies.",
+      lane: "desk",
       keys: ["pow rail", "pow-rail", "tesla", "spacex", "starlink", "starship", "umbrella", "watts", "seal", "optimus", "boring", "elon"],
       blurb: "A reading of programmable proof of work next to public SpaceX and Tesla engineering. It does not claim those companies use Kaspa.",
       git: [["STP-KAS/pow-rail", "https://github.com/STP-KAS/pow-rail"]],
@@ -172,7 +189,8 @@
     want: "A Testnet-10 path, the two study GitHubs, a prompt for our own model, and a plain-text pack with Discord if we need a human.",
   };
 
-  const hillsEl = document.getElementById("pl-hills");
+  const hillsOnboard = document.getElementById("pl-hills-onboard");
+  const hillsDesk = document.getElementById("pl-hills-desk");
   const empty = document.getElementById("pl-empty");
   const log = document.getElementById("pl-log");
   const thread = document.getElementById("pl-thread");
@@ -195,7 +213,7 @@
       "</span><p>" +
       h.blurb +
       "</p>";
-    hillsEl.append(li);
+    (h.lane === "onboard" ? hillsOnboard : hillsDesk).append(li);
   });
 
   function words(s) {
@@ -241,7 +259,9 @@
   }
   function promptFor(b, extra, hills) {
     const lines = [
-      "You are helping a company pick Kaspa hills. This is not a sale. This is not Kaspa core speaking.",
+      "You are helping someone investigate whether Kaspa can provide a solution for their industry, branch, or personal interest.",
+      "This is not a sale. Nothing is for sale. This is not Kaspa core speaking.",
+      "Onboard rails come from Kaspa core and contributors. Label drafts as drafts. The published application bench is vprog tic-tac-toe.",
       "Never ask for a seed. Stay on Testnet 10 until they have a node and a copyable bench.",
       "",
       "Company: " + (b.company || "(none)"),
@@ -258,14 +278,17 @@
     hills.forEach(function (h) {
       lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
     });
-    lines.push("", "Give: (1) a short plan on Testnet 10, (2) which git to open first, (3) what not to weld, (4) the next bench to copy. Prefer published benches: rusty-kaspa, vprog tic-tac-toe, classroom rails. Desk studies: kaspa-odoo, pow-rail. DAGKnight is proposed. Kaspa Dollar is research; do not back a product. pow-rail does not claim SpaceX or Tesla use Kaspa.");
+    lines.push("", "Give: (1) a short plan on Testnet 10, (2) which git to open first, (3) what not to weld, (4) the next bench to copy. Prefer onboard rails from Kaspa core and contributors: rusty-kaspa, GHOSTDAG, covenants, and the tic-tac-toe vprog bench. DAGKnight is still a draft. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. pow-rail does not claim SpaceX or Tesla use Kaspa.");
     return lines.join("\n");
   }
   function packFor(b, extra, hills) {
     const git = links(hills);
     const lines = [
       "PLAY PACK",
-      "Not a product. Not Kaspa core. Nothing for sale. Never a seed.",
+      "Plug and play: investigate whether Kaspa can provide a solution.",
+      "Nothing is for sale. No tokens. No Kaspa for sale. Never a seed.",
+      "Onboard rails are built by Kaspa core and contributors. Some are still draft.",
+      "The published application bench is tic-tac-toe.",
       "",
       "Company: " + (b.company || "(none)"),
       "Branch: " + (b.branch || "(none)"),
@@ -317,29 +340,47 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   }
   function htmlAnswer(hills, prompt, pack) {
+    function items(list) {
+      return list
+        .map(function (h) {
+          return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + "</li>";
+        })
+        .join("");
+    }
     const git = links(hills)
       .map(function (p) {
         return "<li><a href=\"" + p[1] + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + p[0] + "</a></li>";
       })
       .join("");
-    const list = hills
-      .map(function (h) {
-        return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + "</li>";
-      })
-      .join("");
-    return (
-      "<div class=\"pl-card\"><h3>Matched hills</h3><ul>" +
-      list +
-      "</ul><h3>Git to open</h3><ul>" +
+    const onboard = hills.filter(function (h) { return h.lane === "onboard"; });
+    const desk = hills.filter(function (h) { return h.lane !== "onboard"; });
+    const drafts = onboard.filter(function (h) { return h.draft; });
+    const hasToe = hills.some(function (h) { return h.id === "vprogs"; });
+    let body =
+      "<div class=\"pl-card\"><p>Nothing is for sale. Onboard on rails Kaspa core and contributors are building. Some of those rails are still draft.</p>";
+    if (hasToe) {
+      body += "<p>The published application bench is tic-tac-toe. That is the copyable path for an app.</p>";
+    }
+    if (onboard.length) {
+      body += "<h3>Rails to onboard</h3><ul>" + items(onboard) + "</ul>";
+    }
+    if (drafts.length) {
+      body += "<p>Still draft: " + drafts.map(function (h) { return h.title; }).join("; ") + ".</p>";
+    }
+    if (desk.length) {
+      body += "<h3>This desk</h3><ul>" + items(desk) + "</ul>";
+    }
+    body +=
+      "<h3>Git to open</h3><ul>" +
       git +
       "</ul><p>Copy the prompt into your own model. The SI helpdesk is a slow test. This page does not need it.</p><pre class=\"pl-prompt\">" +
       esc(prompt) +
       "</pre><p class=\"pl-actions\"><button type=\"button\" class=\"pl-copy\" data-copy=\"prompt\">Copy prompt</button></p>" +
-      "<h3>Plain-text pack</h3><p>When the steps are enough, copy this. It is the brief, the hills, the git, and Kaspa Discord if you need a human.</p><pre class=\"pl-pack\">" +
+      "<h3>Plain-text pack</h3><p>When the steps are enough, copy this. It is the brief, the rails, the git, and Kaspa Discord if you need a human.</p><pre class=\"pl-pack\">" +
       esc(pack) +
       "</pre><p class=\"pl-actions\"><button type=\"button\" class=\"pl-copy\" data-copy=\"pack\">Copy pack</button></p>" +
-      "<p>Need a human? <a href=\"" + DISCORD + "\" target=\"_blank\" rel=\"noopener noreferrer\">Kaspa Discord</a> · <a href=\"" + HELP + "\">Help</a>. Never a seed.</p></div>"
-    );
+      "<p>Need a human? <a href=\"" + DISCORD + "\" target=\"_blank\" rel=\"noopener noreferrer\">Kaspa Discord</a> · <a href=\"" + HELP + "\">Help</a>. Never a seed.</p></div>";
+    return body;
   }
   function showLog() {
     empty.hidden = true;
