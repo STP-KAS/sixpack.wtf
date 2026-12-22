@@ -142,7 +142,35 @@
         ["docs.kaspa.org", "https://docs.kaspa.org/"],
       ],
     },
+    {
+      id: "odoo",
+      title: "Odoo ERP study",
+      status: "Study",
+      who: "This desk. Not Odoo SA. Not Kaspa core.",
+      keys: ["odoo", "erp", "accounting", "payment provider", "subsidiary", "journal", "invoice"],
+      blurb: "A sourced gap study of Kaspa next to Odoo community 19.0. No Kaspa module in that tree. A reading, not a product.",
+      git: [["STP-KAS/kaspa-odoo", "https://github.com/STP-KAS/kaspa-odoo"]],
+    },
+    {
+      id: "powrail",
+      title: "PoW rails · SpaceX / Tesla reading",
+      status: "Study",
+      who: "This desk. Not those companies.",
+      keys: ["pow rail", "pow-rail", "tesla", "spacex", "starlink", "starship", "umbrella", "watts", "seal", "optimus", "boring", "elon"],
+      blurb: "A reading of programmable proof of work next to public SpaceX and Tesla engineering. It does not claim those companies use Kaspa.",
+      git: [["STP-KAS/pow-rail", "https://github.com/STP-KAS/pow-rail"]],
+    },
   ];
+
+  const DISCORD = "https://discord.gg/kaspa";
+  const HELP = "https://sixpack.wtf/help.html";
+  const EXAMPLE = {
+    company: "Independent reading, not those companies",
+    branch: "Odoo community ERP; SpaceX, Tesla, and the companies around them",
+    does: "Invoices, lots, and journals sit in Odoo. The question is whether a public proof-of-work clock can sit next to those factories as a seal, not as a product those firms already run.",
+    know: "GHOSTDAG is live. DAGKnight is proposed. Odoo 19.0 has no Kaspa payment module. The PoW rails repo is a reading, not a trial at those companies.",
+    want: "A Testnet-10 path, the two study GitHubs, a prompt for our own model, and a plain-text pack with Discord if we need a human.",
+  };
 
   const hillsEl = document.getElementById("pl-hills");
   const empty = document.getElementById("pl-empty");
@@ -230,10 +258,65 @@
     hills.forEach(function (h) {
       lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
     });
-    lines.push("", "Give: (1) a short plan on Testnet 10, (2) which git to open first, (3) what not to weld, (4) the next bench to copy. Prefer published benches: rusty-kaspa, vprog tic-tac-toe, classroom rails. DAGKnight is proposed. Kaspa Dollar is research; do not back a product.");
+    lines.push("", "Give: (1) a short plan on Testnet 10, (2) which git to open first, (3) what not to weld, (4) the next bench to copy. Prefer published benches: rusty-kaspa, vprog tic-tac-toe, classroom rails. Desk studies: kaspa-odoo, pow-rail. DAGKnight is proposed. Kaspa Dollar is research; do not back a product. pow-rail does not claim SpaceX or Tesla use Kaspa.");
     return lines.join("\n");
   }
-  function htmlAnswer(hills, prompt) {
+  function packFor(b, extra, hills) {
+    const git = links(hills);
+    const lines = [
+      "PLAY PACK",
+      "Not a product. Not Kaspa core. Nothing for sale. Never a seed.",
+      "",
+      "Company: " + (b.company || "(none)"),
+      "Branch: " + (b.branch || "(none)"),
+      "What they do: " + (b.does || "(none)"),
+      "What they know about Kaspa: " + (b.know || "(none)"),
+      "What they want: " + (b.want || "(none)"),
+    ];
+    if (extra && extra.length) {
+      lines.push("", "Later notes:");
+      extra.forEach(function (x) { lines.push("- " + x); });
+    }
+    lines.push("", "Matched hills:");
+    hills.forEach(function (h) {
+      lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
+    });
+    lines.push("", "Links:");
+    const always = [
+      ["Play", "https://sixpack.wtf/play.html"],
+      ["Odoo study", "https://github.com/STP-KAS/kaspa-odoo"],
+      ["PoW rails (SpaceX / Tesla reading)", "https://github.com/STP-KAS/pow-rail"],
+      ["Worked Play example", "https://github.com/STP-KAS/play-odoo-pow-rail"],
+      ["rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
+      ["docs.kaspa.org", "https://docs.kaspa.org/"],
+      ["kaspa.org", "https://kaspa.org"],
+      ["kaspaexplained.com", "https://kaspaexplained.com/"],
+      ["Kaspa Discord", DISCORD],
+      ["Help on this site", HELP],
+    ];
+    const seen = {};
+    git.concat(always).forEach(function (p) {
+      if (seen[p[1]]) return;
+      seen[p[1]] = 1;
+      lines.push("- " + p[0] + "  " + p[1]);
+    });
+    lines.push("");
+    lines.push("If you need a human, go to Kaspa Discord.");
+    lines.push("Join: " + DISCORD);
+    lines.push("Then browse the room (wallets, development, covenants, research, mining, merchants).");
+    lines.push("Site help: " + HELP);
+    lines.push("Do not paste a seed. Do not ask for a price.");
+    lines.push("");
+    lines.push("Test on Testnet 10. Run a node. Simulate. This desk does not back Kaspa Dollar.");
+    lines.push("The Odoo and PoW rails pages are studies. They do not claim Odoo SA, SpaceX, or Tesla use Kaspa.");
+    lines.push("");
+    lines.push("Experimental. Intentions are good; thought process is questionable. Sorry for the time.");
+    return lines.join("\n");
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  }
+  function htmlAnswer(hills, prompt, pack) {
     const git = links(hills)
       .map(function (p) {
         return "<li><a href=\"" + p[1] + "\" target=\"_blank\" rel=\"noopener noreferrer\">" + p[0] + "</a></li>";
@@ -249,9 +332,13 @@
       list +
       "</ul><h3>Git to open</h3><ul>" +
       git +
-      "</ul><p>Copy this into your own model. The SI helpdesk is a slow test. This page does not need it.</p><pre id=\"pl-prompt\">" +
-      prompt.replace(/&/g, "&amp;").replace(/</g, "&lt;") +
-      "</pre><p><button type=\"button\" class=\"pl-copy\" id=\"pl-copy\">Copy prompt</button></p></div>"
+      "</ul><p>Copy the prompt into your own model. The SI helpdesk is a slow test. This page does not need it.</p><pre class=\"pl-prompt\">" +
+      esc(prompt) +
+      "</pre><p class=\"pl-actions\"><button type=\"button\" class=\"pl-copy\" data-copy=\"prompt\">Copy prompt</button></p>" +
+      "<h3>Plain-text pack</h3><p>When the steps are enough, copy this. It is the brief, the hills, the git, and Kaspa Discord if you need a human.</p><pre class=\"pl-pack\">" +
+      esc(pack) +
+      "</pre><p class=\"pl-actions\"><button type=\"button\" class=\"pl-copy\" data-copy=\"pack\">Copy pack</button></p>" +
+      "<p>Need a human? <a href=\"" + DISCORD + "\" target=\"_blank\" rel=\"noopener noreferrer\">Kaspa Discord</a> · <a href=\"" + HELP + "\">Help</a>. Never a seed.</p></div>"
     );
   }
   function showLog() {
@@ -275,23 +362,25 @@
     md.innerHTML = html;
     wrap.append(md);
     log.append(wrap);
-    const copy = md.querySelector("#pl-copy");
-    const pre = md.querySelector("#pl-prompt");
-    if (copy && pre) {
-      copy.addEventListener("click", function () {
-        navigator.clipboard.writeText(pre.textContent || "").then(
-          function () { copy.textContent = "Copied"; },
-          function () { copy.textContent = "Select the prompt and copy"; }
+    md.querySelectorAll(".pl-copy").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const kind = btn.getAttribute("data-copy");
+        const pre = md.querySelector(kind === "pack" ? ".pl-pack" : ".pl-prompt");
+        navigator.clipboard.writeText((pre && pre.textContent) || "").then(
+          function () { btn.textContent = "Copied"; },
+          function () { btn.textContent = "Select the text and copy"; }
         );
       });
-    }
+    });
     thread.scrollTop = thread.scrollHeight;
   }
   function reply(extra) {
-    const blob = [brief.company, brief.branch, brief.does, brief.know, brief.want].concat(history).concat(extra ? [extra] : []).join("\n");
+    const notes = history.concat(extra ? [extra] : []);
+    const blob = [brief.company, brief.branch, brief.does, brief.know, brief.want].concat(notes).join("\n");
     const hills = pick(blob);
-    const prompt = promptFor(brief, history.concat(extra ? [extra] : []), hills);
-    addAssistant(htmlAnswer(hills, prompt));
+    const prompt = promptFor(brief, notes, hills);
+    const pack = packFor(brief, notes, hills);
+    addAssistant(htmlAnswer(hills, prompt, pack));
   }
   function resize() {
     box.style.height = "auto";
@@ -346,6 +435,25 @@
     log.replaceChildren();
     log.hidden = true;
     empty.hidden = false;
+  });
+  document.getElementById("pl-example").addEventListener("click", function () {
+    document.getElementById("pl-co").value = EXAMPLE.company;
+    document.getElementById("pl-br").value = EXAMPLE.branch;
+    document.getElementById("pl-do").value = EXAMPLE.does;
+    document.getElementById("pl-know").value = EXAMPLE.know;
+    document.getElementById("pl-want").value = EXAMPLE.want;
+    document.getElementById("pl-want").focus();
+  });
+  document.getElementById("pl-pack").addEventListener("click", function () {
+    if (!brief) {
+      document.getElementById("pl-example").click();
+      return;
+    }
+    const notes = history.slice();
+    const blob = [brief.company, brief.branch, brief.does, brief.know, brief.want].concat(notes).join("\n");
+    const hills = pick(blob);
+    addUser("Give me the pack.");
+    addAssistant(htmlAnswer(hills, promptFor(brief, notes, hills), packFor(brief, notes, hills)));
   });
   function setModal(on) {
     modal.hidden = !on;

@@ -27,15 +27,29 @@
   font: inherit;
 }
 .pl-form textarea { resize: vertical; min-height: 3.2rem; }
-.pl-go {
-  justify-self: start;
+.pl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.pl-go,
+.pl-example {
   border: 0;
   border-radius: 999px;
   padding: 0.55rem 1.1rem;
-  background: #49c39a;
-  color: #06241c;
+  font: inherit;
   font-weight: 650;
   cursor: pointer;
+}
+.pl-go {
+  background: #49c39a;
+  color: #06241c;
+}
+.pl-example {
+  background: transparent;
+  color: #e8f6f2;
+  border: 1px solid #2a5249;
 }
 .pl-hills-title {
   margin: 1.4rem 0 0.5rem;
