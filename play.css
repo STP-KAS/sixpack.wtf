@@ -1,3 +1,19 @@
+.pl-warn {
+  border: 2px solid #e8c36a;
+  background: #241c0a;
+  color: #ffe9a8;
+  border-radius: 0.7rem;
+  padding: 0.85rem 0.95rem;
+  margin: 0 0 1rem;
+  text-align: left;
+}
+.pl-warn p { margin: 0.35rem 0; max-width: none; color: #ffe9a8; }
+.pl-warn p:first-child {
+  margin-top: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
 .play-page .gk-empty {
   justify-content: flex-start;
 }

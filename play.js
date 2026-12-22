@@ -268,8 +268,9 @@
   }
   function promptFor(b, extra, hills) {
     const lines = [
-      "This page is a raw idea on sixpack.wtf. It is not a benchmark. It does not work. Do not take it seriously.",
-      "The right place for this kind of path is kaspa.org, the main Kaspa website, if there is consensus. This site is not that place.",
+      "This page is a raw idea on sixpack.wtf. It is not the goal of that website. Don't use it. For fun only. Do not take it seriously. It does not work.",
+      "If you landed here by accident, leave. This is a visualization of how a plug-and-play Kaspa path could work.",
+      "kaspa.org is the main Kaspa website. This kind of path is not done properly there. It would be interesting there when the rails are no longer draft, and when each rail has a copyable bench like tic-tac-toe for vProgs.",
       "Nothing is for sale. This is not Kaspa core speaking.",
       "If you still sketch: rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs pattern: a functioning path you can see, copy, and adapt. A rail with no bench is not ready to hand to a user. This page is not that job.",
       "Never ask for a seed.",
@@ -295,10 +296,11 @@
     const git = links(hills);
     const lines = [
       "PLAY PACK",
-      "Raw idea. Nothing concrete. Not a benchmark. Don't use it. It does not work.",
+      "Don't use this. Not the goal of sixpack.wtf. Raw idea. For fun only. It does not work.",
       "If you landed here by accident, leave. Do not take this seriously.",
-      "The right place is kaspa.org, the main Kaspa website, if there is consensus. sixpack.wtf is not that place.",
-      "The idea: rails are components. Each rail needs one or more copyable benches. Tic-tac-toe is the vProgs example.",
+      "A sketch of how a plug-and-play Kaspa path could work. kaspa.org does not do this properly yet.",
+      "Interesting to investigate on kaspa.org when the rails are no longer draft, and when each rail has a bench like tic-tac-toe for vProgs.",
+      "The idea: rails are components. Each rail needs one or more copyable benches.",
       "Nothing is for sale. Never a seed.",
       "",
       "Company: " + (b.company || "(none)"),
@@ -368,7 +370,7 @@
     const drafts = onboard.filter(function (h) { return h.draft; });
     const hasToe = hills.some(function (h) { return h.id === "vprogs"; });
     let body =
-      "<div class=\"pl-card\"><p>Don't use this. Raw idea. Nothing concrete. Not a benchmark. It does not work. The right place would be <a href=\"https://kaspa.org\">kaspa.org</a>, the main Kaspa website. This site is not that place. Do not take it seriously. Nothing is for sale.</p>";
+      "<div class=\"pl-card\"><p>Don't use this. If you landed here by accident, leave. This is not the goal of sixpack.wtf. Raw idea. For fun only. It does not work. Do not take it seriously. kaspa.org is the main Kaspa website. This kind of path is not done properly there. Nothing is for sale.</p>";
     if (hasToe) {
       body += "<p>Tic-tac-toe is the vProgs bench: a functioning path you can copy. That does not make this page a benchmark.</p>";
     }
