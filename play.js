@@ -206,10 +206,12 @@
   let brief = null;
 
   function benchNote(h) {
+    if (h.lane !== "onboard") return "";
     return h.bench ? "Bench: " + h.bench : "Needs a public copyable bench.";
   }
   HILLS.forEach(function (h) {
     const li = document.createElement("li");
+    const note = benchNote(h);
     li.innerHTML =
       "<strong>" +
       h.title +
@@ -219,9 +221,8 @@
       h.who +
       "</span><p>" +
       h.blurb +
-      "</p><p>" +
-      benchNote(h) +
-      "</p>";
+      "</p>" +
+      (note ? "<p>" + note + "</p>" : "");
     (h.lane === "onboard" ? hillsOnboard : hillsDesk).append(li);
   });
 
@@ -356,7 +357,8 @@
     function items(list) {
       return list
         .map(function (h) {
-          return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + " " + (h.bench ? "Bench: " + h.bench : "Needs a public copyable bench.") + "</li>";
+          const note = h.lane === "onboard" ? (h.bench ? " Bench: " + h.bench : " Needs a public copyable bench.") : "";
+          return "<li><strong>" + h.title + "</strong> — " + h.status + ". " + h.blurb + note + "</li>";
         })
         .join("");
     }

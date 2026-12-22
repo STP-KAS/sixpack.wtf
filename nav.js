@@ -10,7 +10,6 @@
     { href: "faucet.html", files: ["faucet.html"], label: "Faucet" },
     { href: "rails.html", files: ["rails.html"], label: "1984 raw idea" },
     { href: "1984.html", files: ["1984.html", "kworld.html"], label: "1984" },
-    { href: "revisited.html", files: ["revisited.html"], label: "1984 revisited" },
     { href: "grok.html", files: ["grok.html"], label: "SI helpdesk" },
     { href: "play.html", files: ["play.html"], label: "Play" },
     { href: "pool-share.html", files: ["pool-share.html"], label: "Pool share" },
