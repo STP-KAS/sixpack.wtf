@@ -259,10 +259,11 @@
   }
   function promptFor(b, extra, hills) {
     const lines = [
-      "You are helping someone investigate whether Kaspa can provide a solution for their industry, branch, or personal interest.",
-      "This is not a sale. Nothing is for sale. This is not Kaspa core speaking.",
-      "Onboard rails come from Kaspa core and contributors. Label drafts as drafts. The published application bench is vprog tic-tac-toe.",
-      "Never ask for a seed. Stay on Testnet 10 until they have a node and a copyable bench.",
+      "This page is a raw idea on sixpack.wtf. It is not a benchmark. It does not work. Do not take it seriously.",
+      "The right place for this kind of path is kaspa.org, the main Kaspa website, if there is consensus. This site is not that place.",
+      "Nothing is for sale. This is not Kaspa core speaking.",
+      "If you still sketch: onboard rails come from Kaspa core and contributors. Label drafts as drafts. Tic-tac-toe is a published vprog path, not a reason to use this page.",
+      "Never ask for a seed.",
       "",
       "Company: " + (b.company || "(none)"),
       "Branch: " + (b.branch || "(none)"),
@@ -278,17 +279,17 @@
     hills.forEach(function (h) {
       lines.push("- " + h.title + " [" + h.status + "] " + h.blurb);
     });
-    lines.push("", "Give: (1) a short plan on Testnet 10, (2) which git to open first, (3) what not to weld, (4) the next bench to copy. Prefer onboard rails from Kaspa core and contributors: rusty-kaspa, GHOSTDAG, covenants, and the tic-tac-toe vprog bench. DAGKnight is still a draft. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. pow-rail does not claim SpaceX or Tesla use Kaspa.");
+    lines.push("", "If you sketch anyway: (1) Testnet 10, (2) which git to open first, (3) what not to weld. Prefer rusty-kaspa, GHOSTDAG, covenants, and the tic-tac-toe vprog path. DAGKnight is still a draft. Classroom 1984 is this desk, not core. Kaspa Dollar is research; do not back a product. Repeat that this page is not a benchmark and should not be used.");
     return lines.join("\n");
   }
   function packFor(b, extra, hills) {
     const git = links(hills);
     const lines = [
       "PLAY PACK",
-      "Plug and play: investigate whether Kaspa can provide a solution.",
-      "Nothing is for sale. No tokens. No Kaspa for sale. Never a seed.",
-      "Onboard rails are built by Kaspa core and contributors. Some are still draft.",
-      "The published application bench is tic-tac-toe.",
+      "Raw idea. Nothing concrete. Not a benchmark. Don't use it. It does not work.",
+      "If you landed here by accident, leave. Do not take this seriously.",
+      "The right place is kaspa.org, the main Kaspa website, if there is consensus. sixpack.wtf is not that place.",
+      "Nothing is for sale. Never a seed.",
       "",
       "Company: " + (b.company || "(none)"),
       "Branch: " + (b.branch || "(none)"),
@@ -357,12 +358,12 @@
     const drafts = onboard.filter(function (h) { return h.draft; });
     const hasToe = hills.some(function (h) { return h.id === "vprogs"; });
     let body =
-      "<div class=\"pl-card\"><p>Nothing is for sale. Onboard on rails Kaspa core and contributors are building. Some of those rails are still draft.</p>";
+      "<div class=\"pl-card\"><p>Don't use this. Raw idea. Nothing concrete. Not a benchmark. It does not work. The right place would be <a href=\"https://kaspa.org\">kaspa.org</a>, the main Kaspa website. This site is not that place. Do not take it seriously. Nothing is for sale.</p>";
     if (hasToe) {
-      body += "<p>The published application bench is tic-tac-toe. That is the copyable path for an app.</p>";
+      body += "<p>Tic-tac-toe is a published vprog path. That does not make this page a benchmark.</p>";
     }
     if (onboard.length) {
-      body += "<h3>Rails to onboard</h3><ul>" + items(onboard) + "</ul>";
+      body += "<h3>Sketch notes (not a benchmark)</h3><ul>" + items(onboard) + "</ul>";
     }
     if (drafts.length) {
       body += "<p>Still draft: " + drafts.map(function (h) { return h.title; }).join("; ") + ".</p>";
