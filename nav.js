@@ -11,7 +11,7 @@
     { href: "rails.html", files: ["rails.html"], label: "1984 raw idea" },
     { href: "1984.html", files: ["1984.html", "kworld.html"], label: "1984" },
     { href: "grok.html", files: ["grok.html"], label: "SI helpdesk" },
-    { href: "play.html", files: ["play.html"], label: "Play" },
+    { href: "play.html", files: ["play.html"], label: "Plug and play" },
     { href: "pool-share.html", files: ["pool-share.html"], label: "Pool share" },
     { href: "help.html", files: ["help.html"], label: "Help" },
     { href: "disclaimer.html", files: ["disclaimer.html"], label: "Disclaimer", mobile: true },
