@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sixpack.wtf — Pool share</title>
+  <meta name="description" content="A dated reading of Kaspa mainnet pool share on 22 Dec 2026. Two names sum past half of one block window. A question, not a finding of a fault.">
+  <link rel="canonical" href="https://sixpack.wtf/pool-share.html">
+  <link rel="stylesheet" href="site.css?v=30">
+  <script>document.documentElement.classList.add("intro-done");</script>
+</head>
+<body>
+<header class="top">
+  <a class="wordmark" href="./">sixpack.wtf</a>
+  <nav data-site-nav></nav>
+</header>
+<main>
+  <p class="eyebrow">Mainnet · 22 Dec 2026</p>
+  <h1>Pool share</h1>
+  <p class="lede">A question that came up while looking at the mainnet miner view on <a href="https://kaspa.stream/">Kaspa.stream</a>. The largest pool names together are credited with more than half the hash. This page writes down what that reading is, what a pool actually holds, and what the public record does not show. It is a dated reading. It will go stale. It is not a finding that a pool has failed, and it is not a claim that the network is safe because this page exists.</p>
+
+  <section id="what">
+    <h2>What was counted</h2>
+    <p><strong>What.</strong> Coinbase text on Kaspa mainnet blocks, read from <a href="https://api.kaspa.org/info/hashrate">api.kaspa.org</a>. The block builder writes that text. Pools put their name in it. Anyone can write a name. A name is a label, not a title deed to the machines.</p>
+    <p><strong>Why this window.</strong> The question was about today. The stretch below is every block the public indexer returned from 13:16:32 to 13:18:38 UTC: 1,237 blocks, about 9.8 a second, against a target of 10. Two minutes is short. Luck of a point or two is ordinary. Two other public readings from the same afternoon, which ask the pools for their hashrate, land on the same names.</p>
+    <p><strong>How.</strong> The extra data after the coinbase script was read as text and matched on the pool name. Merged-mining notes in that text were ignored. Blocks with a version string and no pool name were counted on their own row. No address is printed here.</p>
+    <table>
+      <caption>Blocks, 22 Dec 2026, 13:16:32–13:18:38 UTC. 1,237 blocks.</caption>
+      <thead>
+        <tr><th>Name in the coinbase</th><th>Blocks</th><th>Share</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>F2Pool</td><td>353</td><td>28.5%</td></tr>
+        <tr><td>HumPool</td><td>269</td><td>21.7%</td></tr>
+        <tr><td>No pool name</td><td>207</td><td>16.7%</td></tr>
+        <tr><td>K1Pool</td><td>110</td><td>8.9%</td></tr>
+        <tr><td>ViaBTC</td><td>100</td><td>8.1%</td></tr>
+        <tr><td>kaspa-pool.org</td><td>56</td><td>4.5%</td></tr>
+        <tr><td>EMCD</td><td>39</td><td>3.2%</td></tr>
+        <tr><td>wpool</td><td>35</td><td>2.8%</td></tr>
+        <tr><td>2Miners</td><td>24</td><td>1.9%</td></tr>
+        <tr><td>Kryptex</td><td>18</td><td>1.5%</td></tr>
+        <tr><td>HeroMiners</td><td>14</td><td>1.1%</td></tr>
+        <tr><td>Smaller tags</td><td>12</td><td>1.0%</td></tr>
+      </tbody>
+    </table>
+    <p>F2Pool and HumPool together are 622 blocks, 50.3%. Add K1Pool and the three names are 732 blocks, 59.2%. ViaBTC, the fourth name, is close to K1Pool. A different two minutes could swap those two. The top of the list would still be the same kind of list.</p>
+    <p>The row “No pool name” is not a hidden pool in this count. Most of those blocks carry a node version and a merged-mining marker, and the version strings are not all the same. A few small names sit inside that 16.7%, each under one percent: RabidPool, BaikalMine, kekpool, and a local stratum tag. The coinbase spells the 2.8% row as wpool. Public dashboards list a WhalePool of about that size. This page keeps the spelling from the block.</p>
+    <p>At the end of the read, api.kaspa.org reported network hashrate of 203,030 TH/s, which is 203 PH/s. That is the whole network. It is not a pool.</p>
+  </section>
+
+  <section id="check">
+    <h2>The same afternoon, two other readings</h2>
+    <p>These two sites publish what the pools report, which is a different measurement from counting blocks. They are here because a two-minute block window should not stand alone.</p>
+    <table>
+      <caption>Operator-reported shares, 22 Dec 2026.</caption>
+      <thead>
+        <tr><th>Reading</th><th>F2Pool</th><th>HumPool</th><th>K1Pool</th><th>Top two</th><th>Top three</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>This page, blocks, 13:16–13:18 UTC</td><td>28.5%</td><td>21.7%</td><td>8.9%</td><td>50.3%</td><td>59.2%</td></tr>
+        <tr><td><a href="https://app.hashly.net/projects/kaspa">Hashly</a>, 13:27 UTC, of its 201 PH/s</td><td>27.8%</td><td>22.4%</td><td>8.8%</td><td>50.1%</td><td>58.9%</td></tr>
+        <tr><td><a href="https://www.cryptohall24.com/mining/kaspa-pools">Cryptohall24</a>, 14:17</td><td>27.2%</td><td>21.3%</td><td>9.5%</td><td>48.5%</td><td>58.0%</td></tr>
+      </tbody>
+    </table>
+    <p>The names agree. The line at half agrees in shape and moves by a point or two. On the block window and on Hashly, two names are already past half. On Cryptohall24 the same two are just short of half, and the three are still near 60%. “Three pools, more than 51%” is the right picture, with one sharpening: the third name is not what crosses the line. The first two are.</p>
+  </section>
+
+  <section id="holds">
+    <h2>What a pool holds</h2>
+    <p><strong>What.</strong> A pool is a server that asks a Kaspa node for a block template and hands that work to miners. The Kaspa wiki describes it that way: the pool sets an easier share target, the miners search, and when a share also meets the network target the pool publishes the block. The template chooses the parents, the transactions, and who the coinbase pays.</p>
+    <p><strong>Why the chart is easy to misread.</strong> The percent is pointed hash. The machines stay with the people who own them. Pointing is a setting on the machine. The pool does not become the owner of the hashrate by being the name in the coinbase.</p>
+    <p><strong>How far that still matters.</strong> While the machines are pointed there, the template server chooses the work. A person, or a program, who can operate that server can choose it too. For the blocks that server publishes, that is the authority the chart is describing.</p>
+  </section>
+
+  <section id="half">
+    <h2>What half the pointed hash means</h2>
+    <p><strong>What the proof says.</strong> PHANTOM GHOSTDAG, the protocol Kaspa runs, is proved secure when the attacker has less than half the hash rate, under the network-delay bound the parameter <em>k</em> was chosen for. <a href="https://github.com/kaspanet/kips/blob/master/kip-0014.md">KIP-14</a> sets mainnet <em>k</em> to 124 at 10 blocks a second, from that formula, with a delay bound of 5 seconds. At half or above, that guarantee stops. The blockDAG keeps parallel honest blocks in the blue set, so honest work is not discarded the way a single chain discards a simultaneous block. The line stays at half.</p>
+    <p><strong>What a majority of templates can do, in plain words.</strong> They can leave transactions out of the blocks they publish. They can try to build a competing history that outruns the other miners. They can pay the coinbase to the script in the template. Nodes reject a history that reaches behind finality. KIP-14 sets that finality at 12 hours, 432,000 blocks. The node records the same 12 hours. A payment treated as done after a few seconds is the receiver’s decision. It is earlier than finality.</p>
+    <p><strong>What they cannot do.</strong> A template does not spend a coin. A signature does. kHeavyHash still has to be worked. The machines can be pointed away. Finality is the hard stop if they are not.</p>
+    <p>The size of a real event depends on two numbers this page does not have. How the template servers are administered. How fast the miners would leave if the work looked wrong. Both decide whether a bad hour is a bad hour or a longer rewrite of non-final history. Neither number is in the coinbase.</p>
+  </section>
+
+  <section id="protected">
+    <h2>Are these pools protected</h2>
+    <p>This pass read public pages. It did not touch a pool’s servers. A more capable program does not get a discount on the proof of work. The machines are already hashing. The open question is who can speak for the few servers that tell a large share of them what to work on. An ordinary stolen login, an outage, or a legal order has that same shape. A future program with more reach would be aimed at that shape too. The public record does not say how hard that is.</p>
+    <p><strong>F2Pool.</strong> <a href="https://www.f2pool.com/coin/kaspa">f2pool.com</a> is a long-running public pool, and its Kaspa page is a mining page. This pass found no public security report for the service that builds Kaspa templates.</p>
+    <p><strong>HumPool.</strong> On 25 May 2026 the account <a href="https://x.com/humpool_tech/status/2058872042498453763">@humpool_tech</a> posted that pool service would stop at 27 June 2026, 00:00 UTC. In today’s window, 21.7% of blocks contain the word humpool, and that text includes the node version 2.3.0. Hashly and Cryptohall24 still list humpool.com near that share. The word is written by whoever builds the block. This page does not identify who runs those servers now.</p>
+    <p><strong>K1Pool.</strong> <a href="https://k1pool.com/about">k1pool.com</a> describes two-factor login, a login history, and email confirmation when a payout wallet changes. That protects a miner’s account on the website. It is a different object from the service that builds templates. This pass found no public description of who can change that service.</p>
+    <p>So this page cannot call the three protected, and it cannot call them exposed. Absence of a public write-up is not a hole. It is a limit on what an outsider can know. The HumPool tag is the sharpest part of that limit: a large share, a public stop date that has passed, and a name that is still being written.</p>
+  </section>
+
+  <section id="core">
+    <h2>What Kaspa core already has</h2>
+    <p><strong>Finality.</strong> Twelve hours. That bound is already consensus. It is the protocol’s answer to “how far back can hash rewrite history.”</p>
+    <p><strong>Open mining.</strong> Anyone can point a machine at their own node. The Kaspa wiki already documents solo mining: the miner’s node builds the template. That path exists today. This page does not repeat the setup.</p>
+    <p><strong>No pool government.</strong> The <a href="https://github.com/kaspanet/kips">KIP index</a> has no active proposal that caps a pool, votes an operator out, or holds a pool’s keys. Consensus is the node and the KIPs marked Active. There is no on-chain vote for this.</p>
+    <p><strong>Covenants do a different job.</strong> KIP-10 and KIP-17 are active. They constrain how a coin may be spent. They do not choose a mining template, and they do not hold a pool’s keys.</p>
+    <p><strong>DAGKNIGHT is a different proposal.</strong> KIP-2 is still Proposed. It is an ordering protocol. It does not move template choice from the pool onto the miner.</p>
+    <p><strong>The Rails tab is not this.</strong> <a href="rails-why.html">Rails</a> on this site is the 1984 classroom on Testnet 10: tKAS, POCencept, KUSDT, and OLAF. It is not a mainnet pool control, and it is not Kaspa core.</p>
+  </section>
+
+  <section id="change">
+    <h2>What would change the picture</h2>
+    <p>Miners can point elsewhere. The share is a pointer. That is already true, and it is the response proof-of-work networks have actually used. In June 2014 one Bitcoin pool sat over half for a stretch. Miners left, and the pool said it would cap its own share. That was a social response. Kaspa has that same response available.</p>
+    <p>A pool can say who operates the template servers, and it can keep its own share smaller. Both are the pool’s choice. A public page that describes website login is a start. A public page that describes who can push a template is the document this question is missing.</p>
+    <p>Software in which the miner supplies the block contents, and the pool only counts work, would shrink what a compromised template server can choose. That software is not a Kaspa consensus rule. A simpler stratum draft, discussed as KIP-11, never entered the KIP index, and it was about a shorter protocol, not about the miner choosing the template. Pools and miner firmware would have to run a design that does that job. Core can specify. Core cannot install it on someone else’s server by a vote the protocol does not have.</p>
+  </section>
+
+  <section id="size">
+    <h2>The size of the question</h2>
+    <div class="box">
+      <p>The chart is a fair thing to notice. On this day’s reading, two names sit at about half and three sit near 60% of pointed hash. That is real, and it is the same family of fact other proof-of-work networks publish and live with.</p>
+      <p>It is a poor fit for a bug report to Kaspa core. The protocol already stops a rewrite at finality, and it has no switch that secures a company’s server. The useful questions sit with the people who point the machines, and with the people who run the large tags: who operates the servers behind F2Pool, behind the HumPool text, and behind K1Pool, and how a miner would know if that work had been aimed somewhere else.</p>
+      <p>Read the date before repeating a percentage. The next hour can look different. This page claims the reading above, and the limit of it.</p>
+    </div>
+    <p class="meta">Sources: api.kaspa.org block and hashrate reads, 22 Dec 2026; <a href="https://wiki.kaspa.org/mining">Kaspa wiki, Mining</a>; <a href="https://github.com/kaspanet/kips/blob/master/kip-0014.md">KIP-14</a>; <a href="https://eprint.iacr.org/2018/104">PHANTOM GHOSTDAG, eprint 2018/104</a>; <a href="https://github.com/kaspanet/rusty-kaspa/blob/master/consensus/core/src/config/constants.rs">rusty-kaspa finality duration</a>; Hashly and Cryptohall24 as cited; the HumPool post of 25 May 2026; K1Pool’s about page. Kaspa.stream is where the question started. Its miner view is drawn in the browser, so the numbers above were counted from the public API.</p>
+  </section>
+</main>
+<script src="nav.js?v=76"></script>
+</body>
+</html>

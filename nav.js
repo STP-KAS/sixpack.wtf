@@ -13,6 +13,7 @@
     { href: "revisited.html", files: ["revisited.html"], label: "1984 revisited" },
     { href: "grok.html", files: ["grok.html"], label: "SI helpdesk" },
     { href: "play.html", files: ["play.html"], label: "Play" },
+    { href: "pool-share.html", files: ["pool-share.html"], label: "Pool share" },
     { href: "help.html", files: ["help.html"], label: "Help" },
     { href: "disclaimer.html", files: ["disclaimer.html"], label: "Disclaimer", mobile: true },
   ];
