@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>sixpack.wtf — Rails</title>
-  <meta name="description" content="What tKAS, POCencept, KUSDT, and OLAF are on the 1984 square. Testnet 10. Not Kaspa core.">
+  <meta name="description" content="The public rails on the 1984 square are tKAS and K Dollar. Testnet 10. Not a stablecoin. Not Kaspa core.">
   <link rel="canonical" href="https://sixpack.wtf/rails-why.html">
   <link rel="stylesheet" href="site.css?v=30">
   <style>
@@ -27,52 +27,35 @@
   <h1>Rails</h1>
   <ul class="rail-lead">
     <li><strong>tKAS</strong> the coin. The miner fee is always tKAS.</li>
-    <li><strong>POCencept</strong> KCC-20 Final, no freeze. The square lock is separate.</li>
-    <li><strong>KUSDT</strong> KCC-20 Final. Frozen supply was not minted. The square lock is separate.</li>
-    <li><strong>OLAF</strong> private dollar. 1.00 is one dollar of tKAS at the quote when the note was made.</li>
+    <li><strong>K Dollar</strong> classroom invoice, not a stablecoin.</li>
   </ul>
-  <p class="lede">Four ways to pay sit on the 1984 square. They are not the same object. The lines above are the difference. The sections below say why. The longer essay is <a href="rails.html">1984 raw idea</a>. The square is <a href="1984.html">1984</a>. This is a classroom. It is not Kaspa core.</p>
+  <p class="lede">Two ways to pay sit on the 1984 square. They are not the same object. An earlier page listed four. POCencept, KUSDT, and OLAF are off this classroom. The longer note is <a href="rails.html">1984 raw idea</a>. The square is <a href="1984.html">1984</a>. This is a classroom. It is not Kaspa core.</p>
 
   <section id="rail-kas">
     <h2>tKAS</h2>
     <p><strong>What.</strong> tKAS is Testnet-10 KAS, the coin that moves.</p>
-    <p><strong>Why.</strong> It is the mining coin. The miner fee is always tKAS, at 87 times the standard Testnet 10 rate, and it is extra. That fee is not taken from a tag and it is not taken from an OLAF note.</p>
-    <p><strong>How.</strong> A funded address spends tKAS at a counter, or takes it to the bank. The square bank locks it in a SquarePeg covenant under the POCencept or KUSDT name, or shields it into OLAF. That lock is not the KCC-20 token. A tKAS payment that has a txid is the Testnet 10 transaction.</p>
+    <p><strong>Why.</strong> It is the mining coin. Miners are paid tKAS. They do not mint K Dollar into a pool. The miner fee is always tKAS. When this tab sends tKAS, that fee is 87 times the ordinary Testnet-10 rate, and it is extra. It is not taken from a K Dollar balance.</p>
+    <p><strong>How.</strong> A funded address spends tKAS at a counter, or takes it to the bank. The bank locks tKAS the address already holds. A tKAS payment that has a txid is the Testnet 10 transaction.</p>
   </section>
 
-  <section id="rail-poc">
-    <h2>POCencept</h2>
-    <p><strong>What.</strong> POCencept is a Testnet-10 token under KCC-20 Final. The name is POCencept, the symbol is POC, and it has 2 decimals. The cap is 100000000 base units, displayed 1000000.00. It has one extension and no freeze output. It is not a dollar. Covenant 7b52b945abaa17bc6b5cb12f2860e471726f01cb30354fd2d14ac89a608c6b7d.</p>
-    <p><strong>Why.</strong> A mint requires a signature from the authority minter. A holder transfers the units that holder has. Borrowing starts disabled. rotate and renounce were not broadcast.</p>
-    <p><strong>How.</strong> A standard transfer keeps the extension and the total, with at most 3 token inputs and 3 token outputs. Two mints of 1 base unit were accepted, then one transfer of those 2 units. A mint of 100000001 base units was rejected. The square bank still locks tKAS in a separate SquarePeg covenant under this name. A later quote does not reprice the lock. Redeem returns the locked tKAS. A shop spend of that lock sends that share of tKAS to the reserve. An exchange with the square KUSDT lock flips that lock and keeps the sompi. Kachat charges 0.01 POCencept on the square ledger. A Layer-Kaspa offer can be paid in that square balance.</p>
+  <section id="rail-kdollar">
+    <h2>K Dollar</h2>
+    <p><strong>What.</strong> K Dollar is a classroom invoice on this square. It is not a stablecoin, not Kaspa Dollar the product, and not a dollar.</p>
+    <p><strong>Why.</strong> The invoice follows the kas-vault-lab vault and peg study: lock tKAS someone already holds, then write the unit at the quote in that moment. A later quote does not reprice the lock.</p>
+    <p><strong>How.</strong> Mint it in the mint building, or swap tKAS for it at the bank, then spend it at a counter. Redeem returns the locked tKAS. The Shorless DEX on the square swaps tKAS against K Dollar and shows YOU PAY and YOU RECEIVE. Classroom euro is 1:1 with K Dollar on that book. There is no real dollar behind it.</p>
   </section>
 
-  <section id="rail-kusdt">
-    <h2>KUSDT</h2>
-    <p><strong>What.</strong> KUSDT is a second Testnet-10 token under KCC-20 Final. The name and the symbol are KUSDT. Decimals, cap, and the per-mint limit match POCencept. It is not a dollar, and it is not Tether. Covenant 4d916665551d11c90765831c6afefb047c6c473a9cbe3e20cf262f9ed3a425d6.</p>
-    <p><strong>Why.</strong> A mint of the liquid supply requires a signature from the authority minter. The frozen authority was not used to mint. Borrowing starts disabled. rotate and renounce were not broadcast. Genesis records a second authority on a different extension. That output is live 0, remaining 0, and was not minted. A standard transfer keeps the liquid extension, so it does not move a liquid unit onto the frozen extension.</p>
-    <p><strong>How.</strong> Two mints of 1 base unit were accepted, then one transfer of those 2 units. A mint of 100000001 base units was rejected. The square bank lock uses the same SquarePeg path as the POCencept lock, and it is not this token. The square ledger has a separate freeze switch on its own KUSDT tag. That switch is not this token. A freeze of that tag blocks KUSDT spending and swaps on the square. The tKAS already locked on that tag can still be redeemed. POCencept in the same moment still moves. The miner fee is not taken from the lock.</p>
-  </section>
-
-  <section id="rail-olaf">
-    <h2>OLAF</h2>
-    <p><strong>What.</strong> OLAF is a shielded dollar note. 100 units are 1.00 OLAF, one dollar of tKAS at the quote when that note was made. A later quote does not reprice that note.</p>
-    <p><strong>Why.</strong> POCencept and KUSDT are numbers on the public ledger. OLAF is a note only this browser can open. The public book stores a commitment, a ciphertext, and a nullifier when the note is spent. It does not store the owner or the amount. The key stays in this browser. A lost key cannot be reset by the till.</p>
-    <p><strong>How.</strong> Shield tKAS at the bank. That swap is the only OLAF control on the bank. OLAF on the left bar in 1984 holds the receive code and a private send. The coins stay in the square reserve as backing. A shop, the cinema, a flight, a gift card, SI stream, and the roadster can spend the note. The price of that purchase is public. The change note stays sealed. A private send nullifies the old note and writes a new one. The pool total stays the same.</p>
-    <p><strong>What it does not do.</strong> You cannot redeem OLAF for tKAS. Spending a note burns that dollar. There is no chain payout. The old public 1,000,000.00 supply was deleted. New OLAF exists only as a note backed by tKAS paid in after that. OLAF does not pass through SquarePeg. The mint desk does not mint it. Hunt Hall does not take it. This is not a zero-knowledge proof and not a settlement covenant. The Kaspa Privacy Initiative is separate research. This square does not run that Based App proof. This is not Kaspa core. KCC-20 is Final. OLAF is not one of the Testnet-10 covenants.</p>
+  <section id="rail-off">
+    <h2>Off the hall</h2>
+    <p>POCencept, KUSDT, and OLAF still have old balances in the book. They are not on the public picker.</p>
+    <p>POCencept and KUSDT were earlier token studies. The square locks that used those names were a lock of tKAS, separate from the KCC-20 covenants. Those locks are not K Dollar.</p>
+    <p>OLAF was a shielded note in this browser. You cannot redeem OLAF for tKAS. Spending a note does not pay the backing back. It is not a zero-knowledge proof, and this square does not run the Kaspa Privacy Initiative’s work.</p>
   </section>
 
   <section id="rail-where">
     <h2>Where they are taken</h2>
-    <p>A counter, the cinema ticket, the snacks, a hop, the gift cards, SI stream, and the roadster take tKAS, POCencept, KUSDT, or OLAF.</p>
-    <p>Hunt Hall takes tKAS, POCencept, and KUSDT. It does not take OLAF.</p>
-    <p>Kachat is 0.01 POCencept. A Layer-Kaspa offer is POCencept or KUSDT. The miner fee on every path is tKAS.</p>
-  </section>
-
-  <section id="rail-why">
-    <h2>Why they stay apart</h2>
-    <p>tKAS is the coin. POCencept is a KCC-20 Final token with no freeze. KUSDT is a KCC-20 Final token. Its frozen supply was not minted. The square locks under those names are separate. OLAF is a private dollar note, and redeem does not pay the tKAS back.</p>
-    <p>Do not weld them. A promise on this square does not buy a car, an SI service, a game, or a rental. The spend gate stays shut. The platform essay is <a href="rails.html">1984 raw idea</a>.</p>
+    <p>A counter, the cinema ticket, the snacks, a hop, gifts, SI stream, and the roadster take tKAS or K Dollar. Hunt Hall takes the same. Paper Hall takes tKAS or K Dollar for testnet papers. Those papers are not company shares.</p>
+    <p>The longer note is <a href="rails.html">1984 raw idea</a>.</p>
   </section>
 </main>
 <script src="nav.js?v=78"></script>
