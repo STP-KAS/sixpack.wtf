@@ -22,7 +22,7 @@
     overlay.setAttribute("aria-labelledby", "intro-title");
     overlay.innerHTML =
       '<div class="intro-card">' +
-      '<p id="intro-title" class="intro-title">“Talent hits a target no one else can hit. Genius hits a target no one else can see.”<br><cite>Arthur Schopenhauer</cite></p>' +
+      '<p id="intro-title" class="intro-title">Kaspa already had its north star. Kaspa Dollar is a draft, and this desk is studying it. That draft is Kaspa's holy grail: a decentralized stablecoin on proof of work, with no freeze.</p>' +
       '<video class="intro-video" controls playsinline webkit-playsinline preload="none"></video>' +
       '<div class="intro-copy">' +
       "<p>-Bitcoin started as proof of work: scarce money, and ownership that does not depend on who already holds the coins.</p>" +
