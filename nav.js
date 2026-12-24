@@ -50,7 +50,7 @@
   }
   if (root) {
     if (file === "help.html") load(root + "sources.js?v=42");
-    if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html") load(root + "intro.js?v=20");
+    if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html") load(root + "intro.js?v=21");
   }
 
   if (!document.getElementById("disc")) {

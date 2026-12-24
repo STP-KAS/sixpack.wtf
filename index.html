@@ -19,7 +19,26 @@
     <script>
       (function () {
         if (document.documentElement.classList.contains("intro-done")) return;
-        var video = document.querySelector("#intro .intro-video");
+        var overlay = document.getElementById("intro");
+        var video = overlay ? overlay.querySelector(".intro-video") : null;
+        var proceed = overlay ? overlay.querySelector(".intro-proceed") : null;
+        function closeIntro() {
+          try { sessionStorage.setItem("sixpack-intro", "1"); } catch (e) {}
+          document.documentElement.classList.add("intro-done");
+          if (overlay) overlay.hidden = true;
+          if (!video) return;
+          video.pause();
+          while (video.firstChild) video.removeChild(video.firstChild);
+          video.removeAttribute("src");
+          try { video.load(); } catch (e) {}
+        }
+        if (proceed) proceed.addEventListener("click", closeIntro);
+        if (overlay) overlay.addEventListener("click", function (e) {
+          if (e.target === overlay) closeIntro();
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") closeIntro();
+        });
         if (!video) return;
         video.poster = "kaspa-explained.jpg?v=2";
         video.preload = "auto";
