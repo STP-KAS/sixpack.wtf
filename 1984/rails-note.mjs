@@ -28,8 +28,8 @@ export const RAILS_NOTE = Object.freeze({
     "K Dollar is a classroom invoice unit on this square. It follows the kas-vault-lab vault and peg study: lock already-held tKAS at a quote, then invoice in that unit. It is not a stablecoin, not Kaspa Dollar the product, and not USDT as gas.",
     "POCencept, KUSDT, and OLAF are off this classroom. Their old balances stay in the book. The public rails are tKAS and K Dollar.",
     "A vault mint locks tKAS someone already holds. Mint K Dollar in the mint building is that lock on this square, at the live quote. KVOT is a price vote in coinbase extra, not a mint of dollars. Electricity is not a redeemable reserve.",
-    "A counter, the ticket, the snacks, a hop, gifts, SI stream, and the roadster take tKAS or K Dollar. Hunt Hall takes the same. Paper Hall buys, holds, and sells TESLA, SPACEX, and NVIDIA. No perpetuals.",
-    "Those rails are for a bill a stranger can take. This square is the classroom. A promise here does not buy the car, the service, the game, or the rental. TESLA, SPACEX, and NVIDIA are testnet papers, not company shares.",
+    "A counter, the ticket, the snacks, a hop, gifts, SI stream, and the roadster take tKAS or K Dollar. Hunt Hall takes the same. Paper Hall buys, holds, and sells TESLA, SPACEX, NVIDIA, and KEYENCE. No perpetuals.",
+    "Those rails are for a bill a stranger can take. This square is the classroom. A promise here does not buy the car, the service, the game, or the rental. TESLA, SPACEX, NVIDIA, and KEYENCE are testnet papers, not company shares.",
     "To pay on the square, mint K Dollar or swap tKAS for K Dollar at the bank, then spend it at a counter. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS.",
   ]),
   links: Object.freeze([

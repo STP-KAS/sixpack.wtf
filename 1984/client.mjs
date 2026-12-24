@@ -16,7 +16,7 @@ import {
 } from "./money.mjs?v=3";
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=7";
-import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=19";
+import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=20";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
 import { AMM_PAIR, describeSwap, shorlessQuoteForConvert, sideOf, sideName } from "./dex-pool.mjs?v=4";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
@@ -30,9 +30,9 @@ import {
   scanNotes,
 } from "./olaf-pool.mjs?v=1";
 import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
-import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=87";
-import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=9";
-import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=2";
+import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=88";
+import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=10";
+import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=3";
 const TUNNEL = "https://consultation-focus-hollow-issn.trycloudflare.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 const map = world();
@@ -6177,7 +6177,7 @@ function paintPaper() {
     "</div>" +
     '<button type="button" class="buy" data-paper-transfer="1">Transfer ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>" +
     '<button type="button" class="buy" data-paper-redeem="1">Redeem ' + esc(chosen ? chosen.ticker : "TESLA") + "</button>" +
-    '<p class="fine">Buy and open escrow with tKAS or K Dollar. Buy, hold, sell. No perpetuals. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel and refunds K Dollar. A tKAS escrow fills or stays. Redeem is Argent Paper.redeem and burns the live share (emits none). Sell back to K Dollar. Transfer is Argent Paper.transfer. Classroom TESLA, SPACEX, NVIDIA. Not a company share. Not Kaspa core.</p>' +
+    '<p class="fine">Buy and open escrow with tKAS or K Dollar. Buy, hold, sell. No perpetuals. Open escrow is Argent Floor.open. Fill is Paper.fill. Cancel is Paper.cancel and refunds K Dollar. A tKAS escrow fills or stays. Redeem is Argent Paper.redeem and burns the live share (emits none). Sell back to K Dollar. Transfer is Argent Paper.transfer. Classroom TESLA, SPACEX, NVIDIA, KEYENCE. Not a company share. Not Kaspa core.</p>' +
     "</div>" +
     '<section class="mint-floor"><div id="paper-book">' + rows + "</div></section>" +
     "</div></div></div>";

@@ -193,13 +193,15 @@ test("the Sutton pin compiled PaperHall and did not weld the OTS vault", () => {
   assert.match(PAPER_NOTE, /Not a security/);
   assert.match(PAPER_NOTE, /No perpetuals/);
   assert.match(PAPER_NOTE, /TESLA/);
-  assert.equal(PAPERS.length, 3);
+  assert.equal(PAPERS.length, 4);
   assert.equal(paperById("hash").id, "tesla");
   assert.equal(paperById("hash").ticker, "TESLA");
   assert.equal(paperById("hash").cents, 25);
   assert.equal(paperById("tesla").cents, 25);
   assert.equal(paperById("spacex").ticker, "SPACEX");
   assert.equal(paperById("nvidia").ticker, "NVIDIA");
+  assert.equal(paperById("keyence").ticker, "KEYENCE");
+  assert.equal(paperById("keyence").cents, 30);
 });
 
 test("the till fills a Paper share from POCencept and redeems it", () => {

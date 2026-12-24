@@ -10,6 +10,7 @@ export const PAPERS = Object.freeze([
   { id: "tesla", ticker: "TESLA", name: "Tesla paper", cents: 25 },
   { id: "spacex", ticker: "SPACEX", name: "SpaceX paper", cents: 40 },
   { id: "nvidia", ticker: "NVIDIA", name: "Nvidia paper", cents: 15 },
+  { id: "keyence", ticker: "KEYENCE", name: "Keyence paper", cents: 30 },
 ]);
 
 /** Old classroom ids stay spendable. HASH/TOC → TESLA, DAG → SPACEX, POW/BPS → NVIDIA. */
@@ -22,7 +23,7 @@ export const PAPER_ALIASES = Object.freeze({
 });
 
 export const PAPER_NOTE =
-  "Testnet paper. Not a security. Not a company share. Not Kaspa core. Classroom tickers TESLA, SPACEX, NVIDIA. Buy, hold, and sell only. No perpetuals. Argent Floor quotes and opens an escrow Paper; fill turns that escrow into a live share.";
+  "Testnet paper. Not a security. Not a company share. Not Kaspa core. Classroom tickers TESLA, SPACEX, NVIDIA, KEYENCE. Buy, hold, and sell only. No perpetuals. Argent Floor quotes and opens an escrow Paper; fill turns that escrow into a live share.";
 
 const ESCROW = 1;
 const SHARE = 2;

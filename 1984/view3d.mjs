@@ -1,7 +1,7 @@
 /** LUMBRIDGE in 3D. Original meshes. The camera turns around the player through a full circle. */
 
 import * as THREE from "./vendor/three.module.js";
-import { HUNTS, PARKING_BAYS, ROADSTER_PARK, SHOPS, driveTile, findPath, standTile, tripBySku, world } from "./world.mjs?v=8";
+import { HUNTS, PARKING_BAYS, ROADSTER_PARK, SHOPS, driveTile, findPath, standTile, tripBySku, world } from "./world.mjs?v=9";
 
 const TILE = 1.15;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -4320,7 +4320,7 @@ function menuBoard(shopId, title, tint, foot, hit) {
   const lines = shopId === "mint"
     ? ["Open a new token", "Mint more of an open token", "Send to another address", "0 means no cap"]
     : shopId === "paper"
-      ? ["TESLA SPACEX NVIDIA", "Buy hold sell. No perps", "Not a security", "Argent Floor quotes"]
+      ? ["TESLA SPACEX", "NVIDIA KEYENCE", "Buy hold sell. No perps", "Not a security", "Argent Floor quotes"]
       : menuLines(shopId);
   const map = paintTex(512, (g, s) => {
     g.fillStyle = "#241910";
