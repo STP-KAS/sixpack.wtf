@@ -7,7 +7,6 @@
     { href: "eulogy.html", files: ["eulogy.html"], label: "Eulogy" },
     { href: "random.html", files: ["random.html"], label: "Random" },
     { href: "aigen.html", files: ["aigen.html"], label: "SI gen" },
-    { href: "faucet.html", files: ["faucet.html"], label: "Faucet" },
     { href: "tn14-stream.html", files: ["tn14-stream.html"], label: "TN14 Stream" },
     { href: "rails.html", files: ["rails.html"], label: "1984 raw idea" },
     { href: "1984.html", files: ["1984.html", "kworld.html"], label: "1984" },
@@ -50,8 +49,8 @@
     document.head.appendChild(s);
   }
   if (root) {
-    if (file === "help.html") load(root + "sources.js?v=42");
-    if (file !== "faucet.html" && file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html" && file !== "tn14-stream.html") load(root + "intro.js?v=21");
+    if (file === "help.html") load(root + "sources.js?v=43");
+    if (file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html" && file !== "tn14-stream.html") load(root + "intro.js?v=21");
   }
 
   if (!document.getElementById("disc")) {

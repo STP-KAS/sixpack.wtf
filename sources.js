@@ -48,7 +48,6 @@
     "</ul>" +
     "<h3>Testnet</h3>" +
     '<ul class="keep">' +
-    '<li><a class="name" href="faucet.html">Grok bot faucet</a><span class="desc">Closed. Mine your own tKAS.</span></li>' +
     '<li><a class="name" href="https://faucet-tn10.kaspanet.io/">faucet-tn10.kaspanet.io</a><span class="desc">Official TN10 faucet. Often 403.</span></li>' +
     '<li><a class="name" href="https://explorer-tn10.kaspa.org/">explorer-tn10.kaspa.org</a><span class="desc">Testnet-10 explorer. Test coins.</span></li>' +
     "</ul>" +

@@ -3,7 +3,6 @@ Thumbs.db
 *.log
 node_modules/
 convo.html
-faucet/ledger.json
 1984/ledger.json
 1984/ledger.json.tmp
 1984/guests.json

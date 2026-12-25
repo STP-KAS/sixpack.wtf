@@ -26,7 +26,6 @@ test("the buy ask closes without starting a purchase", () => {
 
 test("the landing gate takes a funded test address", () => {
   const css = readFileSync(new URL("../1984.css", import.meta.url), "utf8");
-  const faucet = readFileSync(new URL("../faucet.html", import.meta.url), "utf8");
   const rails = readFileSync(new URL("../rails.html", import.meta.url), "utf8");
   assert.match(html, /id="gate-guest">Use a funded test address<\/button>/);
   assert.doesNotMatch(html, /id="pay-toggle"/);
@@ -109,22 +108,10 @@ test("the landing gate takes a funded test address", () => {
   assert.doesNotMatch(css.slice(0, phoneAt), /\.kw-wallets, \.wallet-pc \{ display: none; \}/);
   const town = html.match(/window\.TOWN_API = "([^"]+)"/);
   const tunnel = client.match(/const TUNNEL = "([^"]+)"/);
-  const faucetApi = faucet.match(/window\.FAUCET_API = "([^"]+)"/);
-  assert.ok(town && tunnel && faucetApi);
-  assert.equal(town[1], faucetApi[1]);
-  assert.equal(tunnel[1], faucetApi[1]);
+  assert.ok(town && tunnel);
+  assert.equal(town[1], tunnel[1]);
   assert.match(html, /id="gate-guest">Use a funded test address/);
   assert.doesNotMatch(html, /closed until further notice/);
-  assert.match(faucet, /Closed\. Mine your own tKAS/);
-  assert.match(faucet, /kaspanet\/rusty-kaspa\/blob\/master\/docs\/testnet10-transition\.md/);
-  assert.match(faucet, /id="mine-prompt"/);
-  assert.match(faucet, /id="copy-mine-prompt"/);
-  assert.match(faucet, /Your default wallet account mnemonic/);
-  assert.match(faucet, /kaspa-miner-v0\.2\.5-win64-amd64\.exe --testnet --mining-address THE_ADDRESS/);
-  assert.match(faucet, /network testnet-10/);
-  const minePrompt = faucet.slice(faucet.indexOf('id="mine-prompt"'), faucet.indexOf("</pre>", faucet.indexOf('id="mine-prompt"')));
-  assert.doesNotMatch(minePrompt, /qzffl5xy9np46gkttyuftqnv2w04pr8g3wsp7c3vv8se3txtelx6q7c0v0ldx/);
-  assert.doesNotMatch(minePrompt, /\b(abandon|seed phrase is)\b/i);
   assert.match(client, /Bypass-Tunnel-Reminder/);
   assert.doesNotMatch(html, /Same kaspatest address, same history/);
   assert.doesNotMatch(html, /id="gate-addr"/);

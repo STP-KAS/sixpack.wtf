@@ -4,8 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { planClaim, sompiToTkas, FROM, remainingInWindow, requireTestnetAddress, EXPLORER_HOME, normalizeIp, DRIP_SOMPI, CAP_SOMPI, WINDOW_HOURS } from "./faucet/policy.mjs";
-import { listClaims } from "./faucet/ledger.mjs";
+import { normalizeIp } from "./faucet/policy.mjs";
 import { handleGrokRequest } from "./grok/http.mjs";
 import { handle1984Request, service1984 } from "./1984/service.mjs";
 import { handleRevisitedRequest } from "./revisited/desk.mjs";
@@ -113,144 +112,9 @@ function clientIp(req) {
   return normalizeIp(req.socket?.remoteAddress || "unknown");
 }
 
-async function gateAddress(address) {
-  return requireTestnetAddress(address);
-}
-
-function faucetErrStatus(err) {
-  if (err?.code === "RATE" || err?.code === "POOL") return 429;
-  if (/synced|UTXO|secret|node/i.test(err?.message || "")) return 503;
-  return 400;
-}
-
-function faucetErrBody(err, extra) {
-  return {
-    ok: false,
-    pending: false,
-    status: "error",
-    error: err?.message || String(err),
-    code: err?.code || "",
-    remainingTkas: err?.remainingTkas || "0",
-    retryAfter: err?.retryAfter || "",
-    retryAfterMs: err?.retryAfterMs || 0,
-    restHours: err?.restHours || 0,
-    windowHours: WINDOW_HOURS,
-    ...extra,
-  };
-}
-
-const jobs = new Map();
-
-function rememberJob(id, patch) {
-  const cur = jobs.get(id) || {};
-  const next = { ...cur, ...patch, at: Date.now() };
-  jobs.set(id, next);
-  const cutoff = Date.now() - 30 * 60 * 1000;
-  for (const [key, value] of jobs) {
-    if (value.at < cutoff) jobs.delete(key);
-  }
-  return next;
-}
-
 http
   .createServer((req, res) => {
     const url = new URL(req.url ?? "/", `http://${HOST}:${PORT}`);
-    if (url.pathname === "/api/faucet" && req.method === "GET") {
-      (async () => {
-        try {
-          const jobId = url.searchParams.get("job") || "";
-          if (jobId) {
-            const job = jobs.get(jobId);
-            if (!job) {
-              sendJson(res, 404, { ok: false, pending: false, error: "That send expired. Submit again." }, req);
-              return;
-            }
-            sendJson(res, 200, job, req);
-            return;
-          }
-          const address = url.searchParams.get("address") || "";
-          const claims = listClaims();
-          const ip = clientIp(req);
-          if (!address) {
-            let faucetBalanceTkas = "";
-            try {
-              const r = await fetch("https://api-tn10.kaspa.org/addresses/" + FROM + "/balance", {
-                headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 sixpack-faucet" },
-                signal: AbortSignal.timeout(3000),
-              });
-              const j = await r.json();
-              faucetBalanceTkas = sompiToTkas(j.balance);
-            } catch (_) {}
-            const recent = [];
-            const seen = new Set();
-            for (const c of [...claims].reverse()) {
-              for (const id of c.txids || []) {
-                if (seen.has(id)) continue;
-                seen.add(id);
-                recent.push({
-                  txid: id,
-                  at: c.at,
-                });
-                if (recent.length >= 18) break;
-              }
-              if (recent.length >= 18) break;
-            }
-            sendJson(res, 200, {
-              network: "testnet-10",
-              closed: true,
-              from: FROM,
-              capTkas: sompiToTkas(CAP_SOMPI),
-              dripTkas: sompiToTkas(DRIP_SOMPI),
-              windowHours: WINDOW_HOURS,
-              faucetBalanceTkas,
-              explorerHome: EXPLORER_HOME,
-              recent,
-            }, req);
-            return;
-          }
-          await gateAddress(address);
-          const plan = planClaim({ address, ip, claims, enforcePool: false });
-          sendJson(res, 200, {
-            address: plan.address,
-            nextTkas: plan.tkas,
-            remainingTkas: plan.unlimited ? "unlimited" : sompiToTkas(plan.sompi + plan.remainingAfter),
-            remainingAddrTkas: plan.unlimited ? "unlimited" : sompiToTkas(plan.leftAddr),
-            unlimited: !!plan.unlimited,
-            windowHours: WINDOW_HOURS,
-          }, req);
-        } catch (err) {
-          const claims = listClaims();
-          const address = url.searchParams.get("address") || "";
-          let remainingAddrTkas = "";
-          try {
-            const dest = requireTestnetAddress(address);
-            remainingAddrTkas = sompiToTkas(remainingInWindow(claims, "addr:" + dest.toLowerCase()));
-          } catch (_) {}
-          sendJson(
-            res,
-            faucetErrStatus(err),
-            faucetErrBody(err, {
-              remainingAddrTkas: err.remainingTkas || remainingAddrTkas,
-              remainingTkas: err.remainingTkas || remainingAddrTkas || "0",
-            }),
-            req
-          );
-        }
-      })();
-      return;
-    }
-    if (url.pathname === "/api/faucet" && req.method === "OPTIONS") {
-      sendJson(res, 204, {}, req);
-      return;
-    }
-    if (url.pathname === "/api/faucet" && req.method === "POST") {
-      sendJson(res, 403, {
-        ok: false,
-        closed: true,
-        error: "Closed. Mine your own tKAS.",
-      }, req);
-      return;
-    }
     if (url.pathname.startsWith("/api/1984/stream/file/")) {
       serveStreamFile(req, res, url);
       return;
@@ -319,7 +183,6 @@ http
     service1984();
     startTn14Stream();
     console.log(`http://${HOST}:${PORT}/`);
-    console.log(`http://${HOST}:${PORT}/faucet.html`);
     console.log(`http://${HOST}:${PORT}/till.html`);
     console.log(`http://${HOST}:${PORT}/x402.html`);
     console.log(`http://${HOST}:${PORT}/grok.html`);

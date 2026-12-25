@@ -6,7 +6,7 @@
 
 Public: **https://sixpack.wtf**
 
-Landing video popup on every tab. Tabs: **Home · Rails · Farce · Eulogy · Random · Faucet · SI helpdesk · Help**. Kaspa Explained is the high-value source ([parker2017code/kaspa-explained](https://github.com/parker2017code/kaspa-explained)). Same interesting-links list on every tab except the chat desk. No wallet login.
+Landing video popup on every tab. Tabs: **Home · Rails · Farce · Eulogy · Random · SI helpdesk · Help**. Kaspa Explained is the high-value source ([parker2017code/kaspa-explained](https://github.com/parker2017code/kaspa-explained)). Same interesting-links list on every tab except the chat desk. No wallet login.
 
 Not Kaspa core. Not a wallet. Never a seed.
 
@@ -24,7 +24,6 @@ http://127.0.0.1:4020/
 | `/farce.html` | Yonatan’s Binance letter. This desk agrees. |
 | `/eulogy.html` | Proof of work, a eulogy. 15s satire + still. |
 | `/random.html` | Pile of clips. Shuffle / prev / next. |
-| `/faucet.html` | Grok bot faucet. Closed. Mine your own tKAS. |
 | `/grok.html` | SI helpdesk — feed-trained Kaspa help desk. Not grok.com. Project: [STP-KAS/Grok.SPCXSI.KAS](https://github.com/STP-KAS/Grok.SPCXSI.KAS). |
 | `/help.html` | Discord rooms. How to ask. Same links. |
 

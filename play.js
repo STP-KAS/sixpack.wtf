@@ -156,7 +156,6 @@
       bench: "Public Testnet 10, or a closed DEV net if the work is NDA.",
       blurb: "How, after the what and the why: public Testnet 10. If the work is NDA or closed-business, run your own closed DEV net and simulate. Never a seed on this site.",
       git: [
-        ["Faucet / mine prompt", "https://sixpack.wtf/faucet.html"],
         ["rusty-kaspa", "https://github.com/kaspanet/rusty-kaspa"],
         ["docs.kaspa.org", "https://docs.kaspa.org/"],
       ],

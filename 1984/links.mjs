@@ -174,6 +174,4 @@ Not dollars. Not Tether. Not mainnet. Not a SEPA rail.
 Kasware or Kastle on Testnet 14 only. A plain kaspatest address, or a .kas name that is not your real name. A name that points at you publishes the payment next to you.
 
 https://sixpack.wtf/1984.html
-
-Faucet, if you need test coins: https://sixpack.wtf/faucet.html
 `;
