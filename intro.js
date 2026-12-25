@@ -1,6 +1,6 @@
 (function () {
   const file = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-  if (file === "faucet.html" || file === "random.html") {
+  if (file === "faucet.html" || file === "random.html" || file === "tn14-stream.html") {
     document.documentElement.classList.add("intro-done");
     return;
   }

@@ -160,7 +160,7 @@ export const REPOS = [
   "xsi-reasoning-3",
 ];
 
-export const POST = `1984 is a Testnet-10 village square.
+export const POST = `1984 is a Testnet-14 village square.
 
 Walk in. Cafe, mint, groceries, a bank, and a roadster that does not leave the square.
 
@@ -171,7 +171,7 @@ KUSDT, a tether-style test coin that can be frozen, so the difference is visible
 
 Not dollars. Not Tether. Not mainnet. Not a SEPA rail.
 
-Kasware or Kastle on Testnet 10 only. A plain kaspatest address, or a .kas name that is not your real name. A name that points at you publishes the payment next to you.
+Kasware or Kastle on Testnet 14 only. A plain kaspatest address, or a .kas name that is not your real name. A name that points at you publishes the payment next to you.
 
 https://sixpack.wtf/1984.html
 

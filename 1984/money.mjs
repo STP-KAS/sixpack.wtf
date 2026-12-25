@@ -22,7 +22,7 @@ export const GLOBAL_REDEEM_CAP = 1_000_000n * SOMPI;
 export const MIN_REDEEM_SOMPI = 1_000_000n;
 
 export const GUEST_DISCLAIMER =
-  "The same browser gets the same funded wallet. If this desk cannot tell it is the same browser, it says so. This money is tKAS, Testnet-10 KAS. With tKAS you can go to the bank.";
+  "The same browser gets the same funded wallet. If this desk cannot tell it is the same browser, it says so. This money is tKAS, Testnet-14 KAS. With tKAS you can go to the bank.";
 
 /** Body chars after the prefix. A wrap is joined until the body is long enough, then a space ends it. */
 function takeBechBody(raw, start) {
@@ -68,17 +68,17 @@ export function assertTestnet(value) {
   if (found) return found;
   const squashed = raw.replace(/[\s\u00a0]+/g, "");
   if (/kaspa:/i.test(squashed) && !/kaspatest:/i.test(squashed)) {
-    throw new Error("Mainnet wallets are refused. Switch the wallet to Testnet 10.");
+    throw new Error("Mainnet wallets are refused. Switch the wallet to Testnet 14.");
   }
-  throw new Error("Use a Testnet-10 kaspatest: address.");
+  throw new Error("Use a Testnet-14 kaspatest: address.");
 }
 
 export function assertNotMainnetNetwork(network) {
   const s = String(network || "").toLowerCase().trim();
   if (!s) return;
-  if (s.includes("testnet") || s.includes("tn10") || s.includes("testnet-10")) return;
+  if (s.includes("testnet") || s.includes("tn10") || s.includes("tn14") || s.includes("testnet-10") || s.includes("testnet-14")) return;
   if (s.includes("main")) {
-    throw new Error("Mainnet wallets are refused. In the wallet, switch the network to Testnet 10.");
+    throw new Error("Mainnet wallets are refused. In the wallet, switch the network to Testnet 14.");
   }
 }
 

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kaspa Testnet-14 Live Stream — sixpack.wtf</title>
+  <meta name="description" content="Kaspa Testnet-14 live block stream. tKAS has no monetary value. Powered directly by the local TN14 node.">
+  <link rel="canonical" href="https://sixpack.wtf/tn14-stream.html">
+  <link rel="stylesheet" href="site.css?v=30">
+  <link rel="stylesheet" href="tn14-stream.css?v=1">
+  <script>
+    document.documentElement.classList.add("intro-done");
+    // On sixpack.wtf (GitHub Pages) the API lives on the Desk PC tunnel, same host 1984 uses.
+    window.TN14_API = "https://consultation-focus-hollow-issn.trycloudflare.com";
+  </script>
+</head>
+<body class="tn14-page">
+<header class="top">
+  <a class="wordmark" href="./">sixpack.wtf</a>
+  <nav data-site-nav></nav>
+</header>
+<main>
+  <p class="eyebrow">Testnet-14 only</p>
+  <h1>Kaspa Testnet-14 Live Stream</h1>
+  <p class="lede">Live blocks from this server’s local Testnet-14 node. tKAS has no monetary value. This page never talks to mainnet.</p>
+  <p class="status-line" id="link-state">Connecting to the local Testnet-14 node…</p>
+
+  <section class="stats" id="stats" aria-label="Live network"></section>
+
+  <section class="charts" aria-label="Live rates">
+    <figure>
+      <figcaption>Live BPS <span id="bps-now"></span></figcaption>
+      <svg id="bps-spark" viewBox="0 0 240 48" role="img" aria-label="Blocks per second"></svg>
+    </figure>
+    <figure>
+      <figcaption>Live non-coinbase TPS <span id="tps-now"></span></figcaption>
+      <svg id="tps-spark" viewBox="0 0 240 48" role="img" aria-label="Transactions per second"></svg>
+    </figure>
+  </section>
+
+  <form id="search-form" class="search" role="search">
+    <label for="q">Look up</label>
+    <input id="q" name="q" autocomplete="off" spellcheck="false" placeholder="kaspatest: address, block hash, or recent txid">
+    <button type="submit">Look up</button>
+  </form>
+  <section id="inspector" class="inspector" hidden aria-live="polite"></section>
+
+  <div class="columns">
+    <section>
+      <div class="section-head">
+        <h2>Blocks</h2>
+        <button type="button" id="pause" aria-pressed="false">Pause</button>
+      </div>
+      <p class="hint" id="pause-note"></p>
+      <ol id="blocks" class="feed"></ol>
+    </section>
+    <section>
+      <div class="section-head">
+        <h2>Recent transactions</h2>
+      </div>
+      <p class="hint">Non-coinbase transactions seen since this server started. Older historical txids need a full indexer. Coinbase transactions stay on the block.</p>
+      <ol id="txs" class="feed"></ol>
+    </section>
+  </div>
+</main>
+<script src="nav.js?v=79"></script>
+<script src="tn14-stream.js?v=1"></script>
+</body>
+</html>

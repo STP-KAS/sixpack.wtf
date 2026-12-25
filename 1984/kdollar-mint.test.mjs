@@ -33,7 +33,7 @@ test("the mint building invoices classroom K Dollar from already-held tKAS", () 
   assert.match(service, /classroomRail\(body.rail \|\| "kas"\)/);
   assert.match(service, /sompiForCents\(1n, usd\)/);
   assert.match(html, /not Kaspa Dollar the product/);
-  assert.match(html, /1984\/client\.mjs\?v=224/);
+  assert.match(html, /1984\/client\.mjs\?v=225/);
   assert.match(sliceFn(client, "paintShorlessLines"), /YOU PAY/);
   assert.match(sliceFn(client, "paintShorlessLines"), /YOU RECEIVE/);
   assert.match(sliceFn(client, "paintShorlessLines"), /Shorless AMM would give/);

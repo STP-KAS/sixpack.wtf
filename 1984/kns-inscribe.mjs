@@ -4,15 +4,16 @@
 
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 import { knsPlan } from "./kns-plan.mjs";
 
 const WASM =
   process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "nodejs", "kaspa", "kaspa.js");
 const WS_FROM =
   process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
 
 const KNS_API = "https://api.knsdomains.org/tn10/api/v1";
 
@@ -57,6 +58,8 @@ function sleep(ms) {
 }
 
 export async function inscribeTn10({ privHex, from, label, fetchImpl }) {
+  // TN14 copy: there is no KNS index for TN14 yet. Never inscribe through the TN10 index.
+  throw new Error("KNS inscription is off in the TN14 copy. There is no TN14 KNS index yet.");
   const plan = knsPlan(label);
   const key = String(privHex || "").trim();
   const fetchFn = fetchImpl || fetch;
@@ -64,12 +67,12 @@ export async function inscribeTn10({ privHex, from, label, fetchImpl }) {
     await freeOnIndex(plan, String(from || "").trim(), fetchFn);
     const kaspa = await sdk();
     const privateKey = new kaspa.PrivateKey(key);
-    const derived = String(privateKey.toAddress("testnet-10")).trim();
+    const derived = String(privateKey.toAddress("testnet-14")).trim();
     if (derived.toLowerCase() !== String(from || "").trim().toLowerCase()) {
       throw new Error("The signing key does not match the address.");
     }
     const keypair = privateKey.toKeypair();
-    const network = "testnet-10";
+    const network = "testnet-14";
     const payload = plan.payload;
     const script = new kaspa.ScriptBuilder()
       .addData(keypair.xOnlyPublicKey)
@@ -82,7 +85,7 @@ export async function inscribeTn10({ privHex, from, label, fetchImpl }) {
       .addOp(kaspa.Opcodes.OpEndIf);
     const p2shAddress = kaspa.addressFromScriptPublicKey(script.createPayToScriptHashScript(), network).toString();
     const rpc = new kaspa.RpcClient({
-      resolver: new kaspa.Resolver(),
+      url: process.env.FAUCET_RPC || "127.0.0.1:17210",
       encoding: kaspa.Encoding.Borsh,
       networkId: network,
     });

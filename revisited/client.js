@@ -1,7 +1,7 @@
 (function () {
   const BROWSER_KEY = "revisited-browser-v1";
   const GUEST_KEY = "revisited-guest-v1";
-  const TUNNEL = "https://spelling-barrel-anti-kitchen.trycloudflare.com";
+  const TUNNEL = "https://consultation-focus-hollow-issn.trycloudflare.com";
   const button = document.getElementById("use-guest");
   const desk = document.getElementById("desk");
   const status = document.getElementById("status");

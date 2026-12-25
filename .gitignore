@@ -27,3 +27,6 @@ faucet/.local/
 grok/logs/
 grok/.local/
 peg/target/
+kaspa-wasm32-sdk/
+1984-tn10-backup-*/
+logs-tunnel.txt

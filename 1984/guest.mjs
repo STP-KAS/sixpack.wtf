@@ -386,43 +386,70 @@ export function createGuestDesk(deps) {
   desk.payFromAddress = ({ address, sompi, to }) =>
     queue(async () => findAddress(address)).then((found) => {
       if (!found) throw new Error("That test wallet is not on this till.");
-      return sendPayment(found.token, found.row.address, sompi, to);
+      return sendPayment(found.token, found.row.address, sompi, to, false);
     });
 
-  function sendPayment(token, address, sompi, dest) {
+  async function claimPayment(token, address, sompi, dest) {
+    const now = deps.now();
+    const row = book.sessions[String(token || "")];
+    if (!row) throw new Error("This test tab has already been dropped. Open a new one, or use your Testnet-10 wallet.");
+    const clean = assertTestnet(address);
+    if (row.address !== clean) throw new Error("This test tab does not match that address.");
+    if (row.byeAt && row.byeLife && row.life === row.byeLife) {
+      throw new Error("This test tab is closing. Open a new one, or use your Testnet-10 wallet.");
+    }
+    const amount = BigInt(sompi);
+    if (amount <= 0n) throw new Error("Type a tKAS amount above zero.");
+    // row.funded is the original gift. Coins added later are spendable.
+    // The node send refuses an amount the live coins do not cover.
+    const target = dest ? assertTestnet(dest) : "";
+    row.touched = now;
+    persist();
+    return { key: row.key, from: row.address, amount, target, token: String(token || "") };
+  }
+
+  function paymentResult(token, amount, paid) {
+    const txid = paid && (paid.txid || (paid.txids && paid.txids[0]));
+    const sent = BigInt(paid && paid.sompi != null ? paid.sompi : 0);
+    if (!txid || sent < amount) throw new Error("The test wallet could not cover that payment.");
+    if (book.sessions[String(token || "")]) book.sessions[String(token || "")].touched = deps.now();
+    persist();
+    return { ok: true, txid: String(txid), sompi: sent.toString() };
+  }
+
+  function sendPayment(token, address, sompi, dest, water) {
+    if (water) {
+      return (async () => {
+        const prep = await queue(() => claimPayment(token, address, sompi, dest));
+        let paid;
+        try {
+          paid = await deps.pay({
+            key: prep.key,
+            from: prep.from,
+            sompi: prep.amount,
+            to: prep.target || undefined,
+            water: true,
+          });
+        } catch (err) {
+          throw scrub(err, prep.key);
+        }
+        return queue(() => paymentResult(prep.token, prep.amount, paid));
+      })();
+    }
     return queue(async () => {
-      const now = deps.now();
-      const row = book.sessions[String(token || "")];
-      if (!row) throw new Error("This test tab has already been dropped. Open a new one, or use your Testnet-10 wallet.");
-      const clean = assertTestnet(address);
-      if (row.address !== clean) throw new Error("This test tab does not match that address.");
-      if (row.byeAt && row.byeLife && row.life === row.byeLife) {
-        throw new Error("This test tab is closing. Open a new one, or use your Testnet-10 wallet.");
-      }
-      const amount = BigInt(sompi);
-      if (amount <= 0n) throw new Error("Type a tKAS amount above zero.");
-      // row.funded is the original gift. Coins added later are spendable.
-      // The node send refuses an amount the live coins do not cover.
-      const target = dest ? assertTestnet(dest) : "";
-      row.touched = now;
-      persist();
+      const prep = await claimPayment(token, address, sompi, dest);
       let paid;
       try {
-        paid = await deps.pay({ key: row.key, from: row.address, sompi: amount, to: target || undefined });
+        paid = await deps.pay({ key: prep.key, from: prep.from, sompi: prep.amount, to: prep.target || undefined, water: false });
       } catch (err) {
-        throw scrub(err, row.key);
+        throw scrub(err, prep.key);
       }
-      const txid = paid && (paid.txid || (paid.txids && paid.txids[0]));
-      const sent = BigInt(paid && paid.sompi != null ? paid.sompi : 0);
-      if (!txid || sent < amount) throw new Error("The test wallet could not cover that payment.");
-      if (book.sessions[String(token || "")]) book.sessions[String(token || "")].touched = deps.now();
-      persist();
-      return { ok: true, txid: String(txid), sompi: sent.toString() };
+      return paymentResult(prep.token, prep.amount, paid);
     });
   }
 
-  desk.pay = ({ token, address, sompi }) => sendPayment(token, address, sompi, "");
-  desk.payTo = ({ token, address, sompi, to }) => sendPayment(token, address, sompi, to);
+  desk.pay = ({ token, address, sompi, water }) => sendPayment(token, address, sompi, "", water);
+  desk.payTo = ({ token, address, sompi, to, water }) => sendPayment(token, address, sompi, to, water);
 
   desk.keep = ({ token, address, life }) =>
     queue(async () => {
@@ -543,6 +570,11 @@ async function agreedPageRate() {
   return squareFeeRate();
 }
 
+async function waterPayRate() {
+  const { waterFeeRate } = await import("./peg-chain.mjs");
+  return waterFeeRate();
+}
+
 export function guestDesk() {
   if (singleton) return singleton;
   singleton = createGuestDesk({
@@ -566,10 +598,20 @@ export function guestDesk() {
       const { payTn10 } = await import("../faucet/pay.mjs");
       return payTn10(address, sompi, onStep, agreedPageRate);
     },
-    async pay({ key, from, sompi, to }) {
+    async pay({ key, from, sompi, to, water }) {
       const { payFromKey } = await import("../faucet/pay.mjs");
+      const { WATER_MONEY_SOMPI } = await import("./congestion-fee.mjs");
       const toAddr = to ? assertTestnet(to) : RESERVE;
-      const out = await payFromKey({ privHex: key, fromAddr: from, toAddr, sompi, rateOf: agreedPageRate, spare: true });
+      const out = await payFromKey({
+        privHex: key,
+        fromAddr: from,
+        toAddr,
+        sompi,
+        rateOf: water ? waterPayRate : agreedPageRate,
+        spare: true,
+        maxFeeSompi: water ? WATER_MONEY_SOMPI : undefined,
+        isolated: !!water,
+      });
       return { txid: out.txids && out.txids[0], sompi: out.sompi, txids: out.txids };
     },
     poolOnly: true,

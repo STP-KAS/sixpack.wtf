@@ -4,15 +4,16 @@
 
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 import { SEAL_HEADER, SEAL_PAYLOAD_MAX } from "./seal.mjs";
 
 const WASM =
   process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "nodejs", "kaspa", "kaspa.js");
 const WS_FROM =
   process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
 
 let kaspaPromise;
 
@@ -46,13 +47,13 @@ export async function sealOnChain({ privHex, from, payload }) {
   try {
     const kaspa = await sdk();
     const privateKey = new kaspa.PrivateKey(key);
-    const derived = String(privateKey.toAddress("testnet-10")).trim();
+    const derived = String(privateKey.toAddress("testnet-14")).trim();
     if (derived.toLowerCase() !== String(from || "").trim().toLowerCase()) {
       throw new Error("The signing key does not match the address.");
     }
-    const network = "testnet-10";
+    const network = "testnet-14";
     const rpc = new kaspa.RpcClient({
-      resolver: new kaspa.Resolver(),
+      url: process.env.FAUCET_RPC || "127.0.0.1:17210",
       encoding: kaspa.Encoding.Borsh,
       networkId: network,
     });

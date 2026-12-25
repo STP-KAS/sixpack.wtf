@@ -592,7 +592,7 @@ test("the old payment path still answers", async () => {
   });
   assert.equal(result.status, 200);
   assert.equal(result.body.ok, true);
-  assert.equal(result.body.network, "testnet-10");
+  assert.equal(result.body.network, "testnet-14");
   assert.equal(result.body.repos.includes("1984"), true);
   assert.equal(result.body.repos.includes("kworld"), false);
 });

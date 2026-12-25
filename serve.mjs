@@ -10,6 +10,8 @@ import { handleGrokRequest } from "./grok/http.mjs";
 import { handle1984Request, service1984 } from "./1984/service.mjs";
 import { handleRevisitedRequest } from "./revisited/desk.mjs";
 import { pipeVideo } from "./1984/stream-file.mjs";
+import { handleTn14Request } from "./tn14-stream/http.mjs";
+import { startTn14Stream } from "./tn14-stream/service.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 4020);
@@ -268,6 +270,10 @@ http
       handleGrokRequest(req, res, url, { readBody, clientIp });
       return;
     }
+    if (url.pathname === "/api/tn14" || url.pathname.startsWith("/api/tn14/")) {
+      handleTn14Request(req, res, url, { allowOrigin });
+      return;
+    }
     if (url.pathname === "/ishum" || url.pathname.startsWith("/ishum/")) {
       const target = ISHUM + url.pathname.replace(/^\/ishum/, "") + url.search;
       http
@@ -311,10 +317,12 @@ http
   })
   .listen(PORT, HOST, () => {
     service1984();
+    startTn14Stream();
     console.log(`http://${HOST}:${PORT}/`);
     console.log(`http://${HOST}:${PORT}/faucet.html`);
     console.log(`http://${HOST}:${PORT}/till.html`);
     console.log(`http://${HOST}:${PORT}/x402.html`);
     console.log(`http://${HOST}:${PORT}/grok.html`);
     console.log(`http://${HOST}:${PORT}/1984.html`);
+    console.log(`http://${HOST}:${PORT}/tn14-stream.html`);
   });

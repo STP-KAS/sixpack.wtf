@@ -7,20 +7,20 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { pathToFileURL } from "node:url";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertTestnet } from "./money.mjs";
 
 const ROOT = new URL("..", import.meta.url);
 const LIST = new URL("./funded-list.json", import.meta.url);
 const POOL = new URL("./guest-pool.json", import.meta.url);
-const NOTE = "tKAS is Testnet-10 KAS. With tKAS you can go to the bank.";
+const NOTE = "tKAS is Testnet-14 KAS. With tKAS you can go to the bank.";
 const WORKTREE = `${homedir().replace(/\\/g, "/")}/sixpack-funded-worktree`;
-const WASM =
-  process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+const TN14_SDK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
+const WASM = process.env.KASPA_WASM || path.join(TN14_SDK, "nodejs", "kaspa", "kaspa.js");
 const WS_FROM =
   process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  path.join(TN14_SDK, "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
 
 export function txidsOf(value) {
   const ids = String(value || "")
@@ -102,15 +102,15 @@ async function balances(addresses) {
   const kaspa = await import(pathToFileURL(WASM).href);
   const rpc = new kaspa.RpcClient({
     url: process.env.FAUCET_RPC || "127.0.0.1:17210",
-    networkId: "testnet-10",
+    networkId: "testnet-14",
     encoding: kaspa.Encoding.Borsh,
   });
   await rpc.connect();
   const totals = new Map(addresses.map((address) => [address, 0n]));
   try {
     const info = await rpc.getServerInfo();
-    if (!String(info.networkId || "").includes("testnet-10") || !info.isSynced) {
-      throw new Error("The Testnet-10 node is not ready.");
+    if (!String(info.networkId || "").includes("testnet-14") || !info.isSynced) {
+      throw new Error("The Testnet-14 node is not ready.");
     }
     for (let i = 0; i < addresses.length; i += 80) {
       const chunk = addresses.slice(i, i + 80);
@@ -203,7 +203,7 @@ async function main() {
     held = null;
   }
   const body = {
-    network: "testnet-10",
+    network: "testnet-14",
     updated: new Date().toISOString(),
     count: rows.length,
     note: NOTE,

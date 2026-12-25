@@ -1515,7 +1515,7 @@ test("the next cinema film is decoded before the click", () => {
   assert.equal(spareReelSlot(0, opening, keep, "random/r10.mp4"), 2);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "random/r10.mp4", "random/r03.mp4"], keep, "random/r10.mp4"), -1);
   assert.equal(spareReelSlot(0, ["random/r02.mp4", "", ""], keep, ""), 1);
-  assert.match(client, /view3d\.mjs\?v=87/);
+  assert.match(client, /view3d\.mjs\?v=88/);
   assert.match(client, /function armShuffledReel/);
   assert.match(client, /beginShow\(false\)/);
 });

@@ -19,18 +19,21 @@ import {
   quoteFromEstimate,
   replacementRefused,
   squarePlan,
+  WATER_MONEY_SOMPI,
+  waterBase,
+  waterPlan,
+  waterScriptPriority,
 } from "./congestion-fee.mjs";
 import { RESERVE } from "./money.mjs";
 import { asNum, openingNumbers, railByte } from "./peg.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const BIN = path.join(dir, "..", "peg", "target", "debug", "peg-encode.exe");
-const WASM =
-  process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+// TN14 copy: the kaspa-wasm32-sdk v2.3.0-tn14.1 beside this folder.
+const TN14_SDK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
+const WASM = process.env.KASPA_WASM || TN14_SDK + "/nodejs/kaspa/kaspa.js";
 const WS_FROM =
-  process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  process.env.KASPA_WS_FROM || TN14_SDK + "/examples/nodejs/javascript/transactions/simple-transaction.js";
 const SECRET =
   process.env.FAUCET_SECRET ||
   `${homedir().replace(/\\/g, "/")}/Documents/kaspa/groks-wallet/secrets/wallet.txt`;
@@ -48,11 +51,8 @@ const PEG_LOCAL_MS = 800;
 const PEG_LOCAL_DOWN_MS = 60_000;
 const PEG_PUBLIC_MS = 2_000;
 const PEG_LOCAL = process.env.FAUCET_RPC || "127.0.0.1:17210";
-const PEG_PUBLIC = [
-  "wss://electron-10.kaspa.stream/kaspa/testnet-10/wrpc/borsh",
-  "wss://vector-10.kaspa.green/kaspa/testnet-10/wrpc/borsh",
-  "wss://muon-10.kaspa.blue/kaspa/testnet-10/wrpc/borsh",
-];
+// TN14 copy: no public TN10 fallback. Only the local Desk TN14 node (PEG_LOCAL).
+const PEG_PUBLIC = [];
 const INCLUSION_MS = 10_000;
 const INCLUSION_RPC_MS = 1_000;
 const INCLUSION_GAP_MS = 100;
@@ -225,7 +225,7 @@ export function covenantSignature(raw) {
 
 async function ownerPub(kaspa, ownerKey, address) {
   const priv = new kaspa.PrivateKey(String(ownerKey || "").trim());
-  const derived = String(priv.toAddress("testnet-10")).trim();
+  const derived = String(priv.toAddress("testnet-14")).trim();
   if (derived.toLowerCase() !== String(address || "").trim().toLowerCase()) {
     throw new Error("The signing key does not match the address.");
   }
@@ -242,7 +242,7 @@ async function pegAddress(kaspa, built) {
   if (!wasmScript || wasmScript !== String(built.script || "").toLowerCase()) {
     throw new Error("The covenant address does not match the script. Nothing was sent.");
   }
-  const address = kaspa.addressFromScriptPublicKey(spk, "testnet-10");
+  const address = kaspa.addressFromScriptPublicKey(spk, "testnet-14");
   if (!address) throw new Error("The covenant address does not match the script. Nothing was sent.");
   return { address: String(address), script: wasmScript };
 }
@@ -270,7 +270,7 @@ async function readQuote(rpc) {
   const quoted = withTimeout(rpc.getFeeEstimate({}), PEG_FEE_MS, "The Testnet-10 node stalled.");
   const info = withTimeout(rpc.getInfo({}), PEG_FEE_MS, "The Testnet-10 node stalled.").catch(() => null);
   const [estimate, live] = await Promise.all([quoted, info]);
-  return quoteFromEstimate(estimate, live && live.mempoolSize != null ? Number(live.mempoolSize) : undefined);
+  return quoteFromEstimate(estimate, Number(live && live.mempoolSize) || 0);
 }
 
 async function secondQuote(kaspa) {
@@ -292,7 +292,7 @@ async function secondQuote(kaspa) {
 function storeFee(now, plan, agreed) {
   feeCache = { at: now, rate: plan.rate, normal: agreed.normal, agreed };
   if (plan.congested || agreed.outlier) {
-    console.error("square-fee rate=" + plan.rate + " normal=" + agreed.normal + " priority=" + agreed.priority + " mempool=" + agreed.mempool + " by=" + plan.congestedBy + " outlier=" + (agreed.outlier ? 1 : 0));
+    console.error("square-fee rate=" + plan.rate + " normal=" + agreed.normal + " mempool=" + agreed.mempool + " outlier=" + (agreed.outlier ? 1 : 0));
   }
   return plan.rate;
 }
@@ -328,6 +328,112 @@ async function feeRate(rpc) {
   return feeRefresh;
 }
 
+const waterRun = { samples: [], base: 0, baseAt: 0, two: null };
+const waterCache = { at: 0, snap: null };
+const daaWatch = new Map();
+
+function sampleAgo(samples, now) {
+  const target = now - 30_000;
+  let pick = null;
+  for (const row of samples) {
+    if (row.at <= target) pick = row;
+  }
+  return pick;
+}
+
+async function liveQuote(rpc, label) {
+  let info = null;
+  let dag = null;
+  try {
+    info = await withTimeout(rpc.getInfo({}), PEG_FEE_MS, "The Testnet-10 node stalled.");
+    dag = await withTimeout(rpc.getBlockDagInfo({}), PEG_FEE_MS, "The Testnet-10 node stalled.");
+  } catch {
+    return null;
+  }
+  if (!info || info.isSynced === false) return null;
+  const now = Date.now();
+  // pastMedianTime sits about two minutes behind this machine's clock on a synced node.
+  // That gap is not Pulse's node-dead lag. A node is dead when RPC fails, it is unsynced,
+  // or its DAA score stays still for 30 seconds.
+  const score = Number((info && info.virtualDaaScore) || (dag && dag.virtualDaaScore) || 0);
+  const seen = daaWatch.get(label);
+  if (seen && seen.score === score && now - seen.at >= 30_000) return null;
+  if (!seen || seen.score !== score) daaWatch.set(label, { score, at: now });
+  try {
+    const quoted = await withTimeout(rpc.getFeeEstimate({}), PEG_FEE_MS, "The Testnet-10 node stalled.");
+    return quoteFromEstimate(quoted, Number(info.mempoolSize));
+  } catch {
+    return null;
+  }
+}
+
+/** Cafe water only. The everyday square fee is unchanged. */
+export async function waterFeeSnapshot() {
+  const now = Date.now();
+  if (waterCache.snap && now - waterCache.at < 5_000) return waterCache.snap;
+  const quotes = [];
+  try {
+    const rpc = await pegClient();
+    const one = await liveQuote(rpc, "primary");
+    if (one) quotes.push(one);
+  } catch {
+    /* That node is down. The second opinion can still answer. */
+  }
+  try {
+    const kaspa = await sdk();
+    const two = await waterSecondQuote(kaspa);
+    if (two) quotes.push(two);
+  } catch {
+    /* No second node. */
+  }
+  const agreed = quotes.length
+    ? agreeNodes(quotes, waterRun.two ? waterRun.two.normal : 100)
+    : { normal: waterRun.two ? waterRun.two.normal : 100, priority: 0, mempool: 0, outlier: false, single: true, held: true };
+  if (quotes.length >= 2 && !agreed.held) {
+    waterRun.two = { normal: agreed.normal, priority: agreed.priority, mempool: agreed.mempool };
+  }
+  if (!waterRun.baseAt || now - waterRun.baseAt >= 30_000) {
+    const ordinary = waterRun.two ? waterRun.two.normal : agreed.normal;
+    waterRun.base = waterBase(ordinary);
+    waterRun.baseAt = now;
+  }
+  const prev = sampleAgo(waterRun.samples, now);
+  waterRun.samples.push({ at: now, normal: agreed.normal, priority: agreed.priority, mempool: agreed.mempool });
+  waterRun.samples = waterRun.samples.filter((row) => now - row.at < 120_000);
+  const plan = waterPlan({ agreed, prev, two: waterRun.two, bump: 0, base: waterRun.base });
+  const snap = {
+    ok: true,
+    rule: "water",
+    rate: plan.rate,
+    base: plan.base,
+    cap: plan.cap,
+    climbing: plan.climbing,
+    ordinary: plan.ordinary,
+    priority: plan.priority,
+    mempool: plan.mempool,
+    nodes: quotes.length,
+    single: plan.single || quotes.length < 2,
+    outlier: !!agreed.outlier,
+    dead: quotes.length === 0,
+    moneyCapSompi: WATER_MONEY_SOMPI.toString(),
+  };
+  waterCache.at = now;
+  waterCache.snap = snap;
+  return snap;
+}
+
+export async function waterFeeRate(bump = 0) {
+  const snap = await waterFeeSnapshot();
+  if (!bump) return snap.rate;
+  return waterPlan({
+    agreed: { normal: snap.ordinary, priority: snap.priority, mempool: snap.mempool, held: snap.single, single: snap.single },
+    prev: snap.climbing ? { normal: 0, priority: 0, mempool: 0 } : null,
+    two: { normal: snap.ordinary, priority: snap.priority, mempool: snap.mempool },
+    bump,
+    base: snap.base,
+  }).rate;
+}
+
 /** The rate the square and the browser pay. Two nodes when a second one answers. No spend. */
 export async function squareFeeRate() {
   try {
@@ -357,17 +463,52 @@ async function dropPegRpc(current) {
   if (old) await old.disconnect().catch(() => {});
 }
 
+async function waterSecondQuote(kaspa) {
+  for (const url of PEG_PUBLIC) {
+    let rpc = null;
+    try {
+      rpc = await openWaterNode(kaspa, url);
+      const quote = await liveQuote(rpc, url);
+      if (quote) return quote;
+    } catch {
+      /* The next public node is the second opinion. */
+    } finally {
+      if (rpc) await rpc.disconnect().catch(() => {});
+    }
+  }
+  return null;
+}
+
+async function openWaterNode(kaspa, url) {
+  const rpc = new kaspa.RpcClient({
+    url,
+    encoding: kaspa.Encoding.Borsh,
+    networkId: "testnet-14",
+  });
+  try {
+    await withTimeout(rpc.connect(), 8_000, "The Testnet-10 node stalled.");
+    const info = await withTimeout(rpc.getServerInfo(), 3_000, "The Testnet-10 node stalled.");
+    const id = String((info && info.networkId) || "");
+    if (!id.includes("testnet-14")) throw new Error("The node is not Testnet 14.");
+    if (!info.isSynced) throw new Error("The Testnet-10 node is not synced.");
+    return rpc;
+  } catch (err) {
+    await rpc.disconnect().catch(() => {});
+    throw err;
+  }
+}
+
 async function openOne(kaspa, url, ms) {
   const rpc = new kaspa.RpcClient({
     url,
     encoding: kaspa.Encoding.Borsh,
-    networkId: "testnet-10",
+    networkId: "testnet-14",
   });
   try {
     await withTimeout(rpc.connect(), ms, "The Testnet-10 node stalled.");
     const info = await withTimeout(rpc.getServerInfo(), 800, "The Testnet-10 node stalled.");
     const id = String((info && info.networkId) || "");
-    if (!id.includes("testnet-10")) throw new Error("The node is not Testnet 10.");
+    if (!id.includes("testnet-14")) throw new Error("The node is not Testnet 14.");
     if (!info.isSynced) throw new Error("The Testnet-10 node is not synced.");
     return rpc;
   } catch (err) {
@@ -404,9 +545,7 @@ async function openPegRpc() {
       localDownUntil = Date.now() + PEG_LOCAL_DOWN_MS;
     }
   }
-  const rpc = await openPublic(kaspa);
-  console.error("peg-rpc up public");
-  return rpc;
+  throw new Error("The local Testnet-14 node did not answer. No public fallback in the TN14 copy.");
 }
 
 function armKeep() {
@@ -444,6 +583,13 @@ async function callRpc(rpc, run, ms, label) {
     if (pegCallFailed(err)) await dropPegRpc(rpc);
     throw err;
   }
+}
+
+const COINBASE_MATURITY = 1000n;
+
+function matureCoin(row, tip) {
+  if (!row || row.isCoinbase !== true) return true;
+  return BigInt(tip) >= BigInt(row.blockDaaScore ?? 0) + COINBASE_MATURITY;
 }
 
 function sameOut(entry, txid, index) {
@@ -591,12 +737,14 @@ async function watchInclusion(pending, txid) {
   return seen ? "in" : "out";
 }
 
-async function buildTx(kaspa, rpc, { peg, feeAddress, outputs, priority, feeRate: rate, coins }) {
+async function buildTx(kaspa, rpc, { peg, feeAddress, outputs, priority, feeRate: rate, coins, maxFee }) {
   let picked = Array.isArray(coins) && coins.length ? coins : null;
   if (!picked) {
+    const dag = await callRpc(rpc, () => rpc.getBlockDagInfo(), PEG_UTXO_MS, "The Testnet-10 node stalled.");
+    const tip = BigInt((dag && dag.virtualDaaScore) || 0);
     const { entries } = await callRpc(rpc, () => rpc.getUtxosByAddresses([feeAddress]), PEG_UTXO_MS, "The Testnet-10 node stalled.");
     const available = freeCoins(entries || [])
-      .filter((row) => !sameOut(row, peg.outpoint.transactionId, peg.outpoint.index))
+      .filter((row) => matureCoin(row, tip) && !sameOut(row, peg.outpoint.transactionId, peg.outpoint.index))
       .sort((a, b) => (BigInt(a.amount) < BigInt(b.amount) ? 1 : -1));
     if (!available.length) throw new Error(FEE);
     picked = [];
@@ -617,7 +765,7 @@ async function buildTx(kaspa, rpc, { peg, feeAddress, outputs, priority, feeRate
     priorityFee: priority,
     feeRate: rate,
     sigOpCount: COVENANT_SIGOPS,
-    networkId: "testnet-10",
+    networkId: "testnet-14",
   });
   if (!transactions || transactions.length !== 1) throw new Error(SHAPE);
   const pending = transactions[0];
@@ -634,11 +782,13 @@ async function buildTx(kaspa, rpc, { peg, feeAddress, outputs, priority, feeRate
     }
   });
   const fee = spentFee(peg, picked, pending);
-  if (!feeWithinCap(fee)) throw new Error(CAP_STOP);
+  if (maxFee != null) {
+    if (fee > BigInt(maxFee)) throw new Error("The water fee cap stopped this. Nothing was sent.");
+  } else if (!feeWithinCap(fee)) throw new Error(CAP_STOP);
   return { pending, picked };
 }
 
-async function submitEntry({ lock, entry, take, covenantKey, feeKey, feeAddress, outputs }) {
+async function submitEntry({ lock, entry, take, covenantKey, feeKey, feeAddress, outputs, water }) {
   const key = String(covenantKey || "");
   const feeSecret = String(feeKey || "");
   try {
@@ -654,7 +804,8 @@ async function submitEntry({ lock, entry, take, covenantKey, feeKey, feeAddress,
       if (followed) return followed;
       throw err;
     }
-    await feeRate(rpc);
+    const waterSnap = water ? await waterFeeSnapshot() : null;
+    if (!water) await feeRate(rpc);
     const again = await pegClient();
     if (again !== rpc) {
       rpc = again;
@@ -664,10 +815,39 @@ async function submitEntry({ lock, entry, take, covenantKey, feeKey, feeAddress,
     let picked = null;
     let txid = "";
     for (let bump = 0; bump <= MAX_BUMPS; bump += 1) {
-      const plan = squarePlan(agreed, bump);
-      if (bump > 0 && plan.rate === squarePlan(agreed, bump - 1).rate) return txid;
+      const plan = water
+        ? waterPlan({
+            agreed: {
+              normal: waterSnap.ordinary,
+              priority: waterSnap.priority,
+              mempool: waterSnap.mempool,
+              held: waterSnap.single,
+              single: waterSnap.single,
+            },
+            prev: waterSnap.climbing ? { normal: 0, priority: waterSnap.priority, mempool: waterSnap.mempool } : null,
+            two: { normal: waterSnap.ordinary, priority: waterSnap.priority, mempool: waterSnap.mempool },
+            bump,
+            base: waterSnap.base,
+          })
+        : squarePlan(agreed, bump);
+      const previous = water
+        ? waterPlan({
+            agreed: {
+              normal: waterSnap.ordinary,
+              priority: waterSnap.priority,
+              mempool: waterSnap.mempool,
+              held: waterSnap.single,
+              single: waterSnap.single,
+            },
+            prev: waterSnap.climbing ? { normal: 0, priority: waterSnap.priority, mempool: waterSnap.mempool } : null,
+            two: { normal: waterSnap.ordinary, priority: waterSnap.priority, mempool: waterSnap.mempool },
+            bump: bump - 1,
+            base: waterSnap.base,
+          })
+        : squarePlan(agreed, bump - 1);
+      if (bump > 0 && plan.rate === previous.rate) return txid;
       const current = await compileRow(lock);
-      const priority = minerPriority(current.bytecode, plan.rate);
+      const priority = water ? waterScriptPriority(plan.rate) : minerPriority(current.bytecode, plan.rate);
       let built;
       let pending;
       try {
@@ -681,6 +861,7 @@ async function submitEntry({ lock, entry, take, covenantKey, feeKey, feeAddress,
               priority,
               feeRate: plan.rate,
               coins: picked,
+              maxFee: water ? WATER_MONEY_SOMPI : null,
             });
           } catch (err) {
             if (txid) return { txid, pending: null };
@@ -794,6 +975,18 @@ async function continuation(kaspa, row, amount) {
 
 function nextRow(lock, patch) {
   return { ...lock, ...patch };
+}
+
+/** Stop the keepalive and drop the peg socket. The smoke script calls this before exit. */
+export async function closePeg() {
+  if (pegKeep) {
+    clearInterval(pegKeep);
+    pegKeep = null;
+  }
+  const pending = pegOpen;
+  pegOpen = null;
+  if (pending) await pending.catch(() => undefined);
+  await dropPegRpc(pegRpc);
 }
 
 export function createPegLock() {
@@ -927,7 +1120,7 @@ export function createPegLock() {
       return { txid, nextPeg: await stampRemainder(nextPeg, BigInt(lock.sompi) - pay) };
     },
 
-    async spend({ lock, ownerKey, take, ownerAddress }) {
+    async spend({ lock, ownerKey, take, ownerAddress, water }) {
       const kaspa = await sdk();
       const owner = await ownerPub(kaspa, ownerKey, ownerAddress);
       if (owner !== String(lock.owner).toLowerCase()) throw new Error("The signing key does not match this lock.");
@@ -953,6 +1146,7 @@ export function createPegLock() {
         feeKey: ownerKey,
         feeAddress: ownerAddress,
         outputs: out,
+        water: !!water,
       });
       return { txid, nextPeg: await stampRemainder(nextPeg, BigInt(lock.sompi) - pay) };
     },

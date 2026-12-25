@@ -110,7 +110,7 @@ import { escrowById, paperById, pruneOrphanShares, quoteCents } from "./paper.mj
 import { HUNTS, SHOPS, itemBySku, shopById } from "./world.mjs";
 
 const DISCLAIMER =
-  "Testnet-10 tags. Not dollars. Not Tether. Not a SEPA rail. Mainnet wallets are refused. Miner fee is always KAS.";
+  "Testnet-14 tags. Not dollars. Not Tether. Not a SEPA rail. Mainnet wallets are refused. Miner fee is always KAS.";
 
 function clone(state) {
   return structuredClone(state);
@@ -324,8 +324,8 @@ export function create1984Service(deps) {
         return paymentFromTx(await deps.lookupTx(txid), address, need);
       } catch (err) {
         const msg = String((err && err.message) || "");
-        if (/not accepted yet/i.test(msg) || (!lastTry && /not on Testnet 10 yet/i.test(msg))) throw err;
-        if (!/not on Testnet 10 yet/i.test(msg)) throw err;
+        if (/not accepted yet/i.test(msg) || (!lastTry && /not on Testnet 1[04] yet/i.test(msg))) throw err;
+        if (!/not on Testnet 1[04] yet/i.test(msg)) throw err;
       }
     }
     const tx = await fetchTx(txid, deps.fetch);
@@ -333,7 +333,7 @@ export function create1984Service(deps) {
   }
 
   async function waitPayment(address, txid, need) {
-    let last = new Error("That transaction is not on Testnet 10 yet.");
+    let last = new Error("That transaction is not on Testnet 14 yet.");
     const tries = deps.txTries || 80;
     for (let i = 0; i < tries; i += 1) {
       try {
@@ -341,14 +341,14 @@ export function create1984Service(deps) {
       } catch (err) {
         last = err;
         const msg = String((err && err.message) || "");
-        if (!/not on Testnet 10 yet|not accepted yet/i.test(msg)) throw err;
+        if (!/not on Testnet 1[04] yet|not accepted yet/i.test(msg)) throw err;
         if (i === tries - 1) break;
         await pause(20);
       }
     }
-    if (/not on Testnet 10 yet/i.test(String((last && last.message) || ""))) {
+    if (/not on Testnet 1[04] yet/i.test(String((last && last.message) || ""))) {
       throw new Error(
-        "That payment is not in the recent Testnet 10 blocks. The public transaction list is behind. Wait and lock again."
+        "That payment is not in the recent Testnet 14 blocks. The public transaction list is behind. Wait and lock again."
       );
     }
     throw last;
@@ -376,7 +376,7 @@ export function create1984Service(deps) {
   function publicStatement(record, extra) {
     return {
       ok: true,
-      network: "testnet-10",
+      network: "testnet-14",
       day: String(record.day),
       domain: record.domain,
       text: record.text,
@@ -1762,7 +1762,7 @@ export function create1984Service(deps) {
       status: 200,
       body: {
         ok: true,
-        network: "testnet-10",
+        network: "testnet-14",
         reserve: RESERVE,
         shops: SHOPS,
         hunts: HUNTS.map((row) => ({ id: row.id, name: row.name, cents: row.cents, need: row.need, rails: row.rails })),
@@ -1849,7 +1849,7 @@ export function create1984Service(deps) {
     } catch (err) {
       const msg = String((err && err.message) || "");
       if (session.key && msg.toLowerCase().includes(String(session.key).toLowerCase())) {
-        throw new Error("The note did not go on Testnet-10.");
+        throw new Error("The note did not go on Testnet-14.");
       }
       throw err;
     }
@@ -1988,7 +1988,7 @@ export function create1984Service(deps) {
           try {
             return { status: 200, body: await fetchKoni(deps.fetch) };
           } catch {
-            return { status: 200, body: { ok: false, network: "testnet-10", blue: "", txs: [], accepted: null, reward: null } };
+            return { status: 200, body: { ok: false, network: "testnet-14", blue: "", txs: [], accepted: null, reward: null } };
           }
         }
         if (method === "GET" && pathname === "/api/1984/account") return await accountOf(query.get("address"));
@@ -2065,7 +2065,7 @@ export function create1984Service(deps) {
           } catch {
             rate = floor;
           }
-          return { status: 200, body: { ok: true, network: "testnet-10", feerate: rate } };
+          return { status: 200, body: { ok: true, network: "testnet-14", feerate: rate } };
         }
         if (method === "GET" && pathname === "/api/1984/stream") {
           const raw = query.get("address") || "";
@@ -2103,7 +2103,7 @@ export function create1984Service(deps) {
             status: 200,
             body: {
               ok: true,
-              network: "testnet-10",
+              network: "testnet-14",
               tick: "OLAF",
               decimals: OLAF_DECIMALS,
               ...publicPool(state.olaf),
@@ -2608,7 +2608,7 @@ export function create1984Service(deps) {
                   ok: true,
                   pending: true,
                   name,
-                  note: (out && out.note) || "The commit is on Testnet-10. Press Inscribe again to finish this name.",
+                  note: (out && out.note) || "The commit is on Testnet-14. Press Inscribe again to finish this name.",
                 },
               };
             }

@@ -32,10 +32,10 @@ test("the landing gate takes a funded test address", () => {
   assert.doesNotMatch(html, /id="pay-toggle"/);
   assert.doesNotMatch(html, />Who pays</);
   assert.doesNotMatch(html, /id="mini"/);
-  assert.match(html, /This money is tKAS\. tKAS is Testnet-10 KAS/);
+  assert.match(html, /This money is tKAS\. tKAS is Testnet-14 KAS/);
   assert.match(html, /A funded wallet is prefunded with tKAS\. Spend it at will\. There is no risk\. tKAS is worthless\./);
-  assert.match(html, /Testnet 10 · LUMBRIDGE/);
-  assert.match(client, /1984\. LUMBRIDGE\. Testnet 10/);
+  assert.match(html, /Testnet 14 · LUMBRIDGE/);
+  assert.match(client, /1984\. LUMBRIDGE\. Testnet 14/);
   assert.match(rails, /The town on the page is LUMBRIDGE/);
   assert.match(rails, /A later quote does not reprice the lock/);
   assert.match(rails, /Redeem returns the locked tKAS/);
@@ -54,7 +54,7 @@ test("the landing gate takes a funded test address", () => {
   assert.doesNotMatch(html, /id="gate-kastle"/);
   assert.match(html, /The same browser gets the same funded wallet/);
   assert.match(html, /cannot tell it is the same browser/);
-  assert.match(html, /1984\/client\.mjs\?v=224/);
+  assert.match(html, /1984\/client\.mjs\?v=225/);
   assert.match(client, /Use a funded test address/);
   assert.match(client, /With tKAS you can go to the bank/);
   assert.doesNotMatch(sliceFn(client, "paintChrome"), /id="use-kasware"/);
@@ -246,7 +246,7 @@ test("the balances stay in a clear bar under the site tabs", () => {
   assert.match(bar, /id="bar-bank" class="bar-bank">Bank<\/button>/);
   assert.doesNotMatch(html.slice(stageAt, stageAt + 400), /id="bar"/);
   assert.match(html, /1984\.css\?v=92/);
-  assert.match(html, /1984\/client\.mjs\?v=224/);
+  assert.match(html, /1984\/client\.mjs\?v=225/);
   const chrome = sliceFn(client, "paintChrome");
   assert.match(chrome, /id="bar-bank" class="bar-bank/);
   assert.match(chrome, />Bank<\/button>/);

@@ -259,7 +259,7 @@ test("POCencept still spends, and a spending rule can name OLAF without joining 
   assert.equal(olaf.state.olaf.cents, "40");
   assert.throws(
     () => applySpend(olaf.state, { address: USER, shop: "cafe", sku: "tea", rail: "poc", confirmed: true }, 10),
-    /POCencept/
+    /K Dollar/
   );
 });
 

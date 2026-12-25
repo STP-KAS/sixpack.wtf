@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -219,14 +218,15 @@ test("chat and an offer refuse a SquarePeg lock when the purse is short", () => 
 });
 
 test("a schnorr address owner is the 32-byte key, not the bech32 text", async () => {
-  const wasmPath = `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
-  const wsFrom = `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  const wasmRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
+  const wasmPath = path.join(wasmRoot, "nodejs", "kaspa", "kaspa.js");
+  const wsFrom = path.join(wasmRoot, "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
   const require = createRequire(wsFrom);
   globalThis.WebSocket = require("websocket").w3cwebsocket;
   const kaspa = await import(pathToFileURL(wasmPath).href);
   const pair = kaspa.Keypair.random();
   const priv = new kaspa.PrivateKey(String(pair.privateKey));
-  const address = priv.toAddress("testnet-10");
+  const address = priv.toAddress("testnet-14");
   const payload = String(address.payload || "");
   assert.equal(String(address.version), "PubKey");
   assert.equal(/^[0-9a-f]{64}$/.test(payload), false);
@@ -247,7 +247,7 @@ test("a schnorr address owner is the 32-byte key, not the bech32 text", async ()
     outputs: [{ address: String(address), amount: 100_000_000n }],
     changeAddress: String(address),
     priorityFee: 1000n,
-    networkId: "testnet-10",
+    networkId: "testnet-14",
   });
   const raw = String(await transactions[0].createInputSignature(0, priv)).trim().toLowerCase();
   assert.equal(raw.length, 132);
@@ -290,14 +290,15 @@ test("the wasm locking script matches the encoder for one opening", async () => 
     });
     child.stdin.end(JSON.stringify(job));
   });
-  const wasmPath = `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
-  const wsFrom = `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  const wasmRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
+  const wasmPath = path.join(wasmRoot, "nodejs", "kaspa", "kaspa.js");
+  const wsFrom = path.join(wasmRoot, "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
   const require = createRequire(wsFrom);
   globalThis.WebSocket = require("websocket").w3cwebsocket;
   const kaspa = await import(pathToFileURL(wasmPath).href);
   const spk = kaspa.payToScriptHashScript(Buffer.from(built.bytecode, "hex"));
   assert.equal(String(spk.script).toLowerCase(), String(built.script).toLowerCase());
   assert.equal(Number(built.version), 0);
-  const address = String(kaspa.addressFromScriptPublicKey(spk, "testnet-10") || "");
+  const address = String(kaspa.addressFromScriptPublicKey(spk, "testnet-14") || "");
   assert.match(address, /^kaspatest:/);
 });

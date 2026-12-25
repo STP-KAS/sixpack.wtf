@@ -1,21 +1,22 @@
 import { homedir } from "node:os";
 /**
- * Pay tKAS from groks-wallet on Testnet-10.
+ * Pay tKAS from groks-wallet on Testnet-14.
  * Keys stay in groks-wallet/secrets (gitignored). Never imported into git here.
  */
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 import { freeCoins, holdCoins, releaseCoins, withCoinLock } from "./coin-reserve.mjs";
 import { pageFeeRate, payFeeRate } from "./fee-rate.mjs";
 import { FROM, isBuildWallet, sompiToTkas } from "./policy.mjs";
 
 const WASM =
   process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "nodejs", "kaspa", "kaspa.js");
 const WS_FROM =
   process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk", "examples", "nodejs", "javascript", "transactions", "simple-transaction.js");
 const SECRET =
   process.env.FAUCET_SECRET ||
   `${homedir().replace(/\\/g, "/")}/Documents/kaspa/groks-wallet/secrets/wallet.txt`;
@@ -53,12 +54,8 @@ const FAST_RESOLVERS = [
   "https://mike.kaspa.red",
   "https://jack.kaspa.blue",
 ];
-const FALLBACK_WSS = [
-  "wss://electron-10.kaspa.stream/kaspa/testnet-10/wrpc/borsh",
-  "wss://vector-10.kaspa.green/kaspa/testnet-10/wrpc/borsh",
-  "wss://muon-10.kaspa.blue/kaspa/testnet-10/wrpc/borsh",
-  "wss://alpha-10.kaspa.stream/kaspa/testnet-10/wrpc/borsh",
-];
+// TN14 copy: public TN10 fallback list removed.
+const FALLBACK_WSS = [];
 
 function withTimeout(promise, ms, label) {
   let timer;
@@ -98,8 +95,8 @@ async function openRpc(kaspa, net, url, ms) {
     await withTimeout(rpc.connect(), ms, "Testnet-10 node did not answer.");
     const info = await withTimeout(rpc.getServerInfo(), 8000, "Testnet-10 node did not answer.");
     const id = String(info.networkId || "");
-    if (!id.includes("testnet-10") && id !== "testnet-10") {
-      throw new Error("node is not Testnet-10");
+    if (!id.includes("testnet-14")) {
+      throw new Error("node is not Testnet-14");
     }
     if (!info.isSynced) throw new Error("Testnet-10 node is not synced.");
     return rpc;
@@ -110,53 +107,20 @@ async function openRpc(kaspa, net, url, ms) {
 }
 
 async function publicUrls() {
-  const found = [];
-  await Promise.all(
-    FAST_RESOLVERS.map(async (base) => {
-      try {
-        const r = await fetch(base + "/v2/kaspa/testnet-10/tls/wrpc/borsh", {
-          signal: AbortSignal.timeout(3000),
-        });
-        if (!r.ok) return;
-        const j = await r.json();
-        if (typeof j.url === "string" && j.url.startsWith("wss://")) found.push(j.url);
-      } catch (_) {}
-    })
-  );
-  const urls = [];
-  for (const url of found.concat(FALLBACK_WSS)) {
-    if (!urls.includes(url)) urls.push(url);
-  }
-  return urls.slice(0, 4);
+  // TN14 copy: never ask a public resolver. Local Desk wRPC only.
+  return [];
 }
 
 async function connectRpc(kaspa, net, onStep) {
-  if (onStep) onStep("Connecting to Testnet-10");
-  if (rpcConnectPlan(Date.now(), localDownUntil) === "local") {
-    try {
-      return await openRpc(kaspa, net, RPC_URL, LOCAL_WAIT_MS);
-    } catch {
-      localDownUntil = Date.now() + LOCAL_DOWN_MS;
-    }
+  if (onStep) onStep("Connecting to Testnet-14");
+  // TN14 copy: always try the local Desk TN14 node.
+  try {
+    return await openRpc(kaspa, net, RPC_URL, LOCAL_WAIT_MS);
+  } catch {
+    localDownUntil = Date.now() + LOCAL_DOWN_MS;
   }
-  let last = new Error("No public Testnet-10 node answered.");
-  for (const url of FALLBACK_WSS) {
-    try {
-      return await openRpc(kaspa, net, url, 2500);
-    } catch (err) {
-      last = err instanceof Error ? err : new Error(String(err));
-    }
-  }
-  const urls = await publicUrls();
-  for (const url of urls) {
-    if (FALLBACK_WSS.includes(url)) continue;
-    try {
-      return await openRpc(kaspa, net, url, 2500);
-    } catch (err) {
-      last = err instanceof Error ? err : new Error(String(err));
-    }
-  }
-  throw last;
+  // TN14 copy: no public TN10 fallback. Only the local Desk TN14 node.
+  throw new Error("The local Testnet-14 node did not answer. No public fallback in the TN14 copy.");
 }
 
 let kaspaPromise;
@@ -265,7 +229,7 @@ async function feeRateFor(rpc, rateOf = payFeeRate) {
 /** Doubled ordinary fee from a synced Testnet 10 node. No key and no spend. The faucet uses this. */
 export async function quotedPayFeeRate() {
   const kaspa = await sdk();
-  const net = new kaspa.NetworkId("testnet-10");
+  const net = new kaspa.NetworkId("testnet-14");
   const rpc = await connectRpc(kaspa, net);
   try {
     return await feeRateFor(rpc);
@@ -277,7 +241,7 @@ export async function quotedPayFeeRate() {
 /** Six times the ordinary fee from a synced Testnet 10 node. No key and no spend. 1984 uses this. */
 export async function quotedPageFeeRate() {
   const kaspa = await sdk();
-  const net = new kaspa.NetworkId("testnet-10");
+  const net = new kaspa.NetworkId("testnet-14");
   const rpc = await connectRpc(kaspa, net);
   try {
     return await feeRateFor(rpc, pageFeeRate);
@@ -289,9 +253,9 @@ export async function quotedPageFeeRate() {
 function assertPayAddress(value) {
   const address = String(value || "").trim();
   if (/^kaspa:/i.test(address) && !/^kaspatest:/i.test(address)) {
-    throw new Error("Mainnet wallets are refused. Use a Testnet-10 address.");
+    throw new Error("Mainnet wallets are refused. Use a Testnet-14 address.");
   }
-  if (!TESTNET_ADDRESS.test(address)) throw new Error("Use a Testnet-10 kaspatest: address.");
+  if (!TESTNET_ADDRESS.test(address)) throw new Error("Use a Testnet-14 kaspatest: address.");
   return address;
 }
 
@@ -304,11 +268,11 @@ export async function mintTestnetAddress() {
   if (!/^[0-9a-f]{64}$/.test(privHex)) throw new Error("Test wallet was not created.");
   let address = "";
   try {
-    address = String(new kaspa.PrivateKey(privHex).toAddress("testnet-10")).trim();
+    address = String(new kaspa.PrivateKey(privHex).toAddress("testnet-14")).trim();
   } catch {
     throw new Error("Test wallet was not created.");
   }
-  if (!TESTNET_ADDRESS.test(address)) throw new Error("Test wallet was not a Testnet-10 address.");
+  if (!TESTNET_ADDRESS.test(address)) throw new Error("Test wallet was not a Testnet-14 address.");
   return { address, key: privHex };
 }
 
@@ -337,11 +301,103 @@ function coinsFromPending(pending) {
   return [...inputs].map((input) => ({ outpoint: input.previousOutpoint || input.previous_outpoint }));
 }
 
-export async function payFromKey({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare }) {
-  return withSpendLock(() => payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare }));
+function pendingFeeSompi(pending, entries) {
+  const tx = pending && pending.transaction;
+  if (!tx || !Array.isArray(entries)) return null;
+  const amounts = new Map();
+  for (const entry of entries) {
+    const op = entry.outpoint || {};
+    amounts.set(String(op.transactionId).toLowerCase() + ":" + Number(op.index), BigInt(entry.amount));
+  }
+  let incoming = 0n;
+  for (const input of tx.inputs || []) {
+    const prev = input.previousOutpoint || input.previous_outpoint;
+    if (!prev) return null;
+    const key = String(prev.transactionId).toLowerCase() + ":" + Number(prev.index);
+    if (!amounts.has(key)) return null;
+    incoming += amounts.get(key);
+  }
+  let outgoing = 0n;
+  for (const output of tx.outputs || []) outgoing += BigInt(output.value ?? output.amount ?? 0);
+  return incoming > outgoing ? incoming - outgoing : 0n;
 }
 
-async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare }) {
+function assertFeeCap(pending, entries, maxFeeSompi) {
+  if (maxFeeSompi == null) return;
+  const fee = pendingFeeSompi(pending, entries);
+  if (fee == null || fee > BigInt(maxFeeSompi)) {
+    throw new Error("The water fee cap stopped this. Nothing was sent.");
+  }
+}
+
+async function openIsolatedRpc(kaspa, net) {
+  try {
+    return await openRpc(kaspa, net, RPC_URL, 8000);
+  } catch {
+    /* A busy local socket should not stop the other coins. */
+  }
+  // TN14 copy: no public TN10 fallback.
+  throw new Error("The local Testnet-14 node did not answer. No public fallback in the TN14 copy.");
+}
+
+/** Cafe water reads coins first, reserves one under the lock, then broadcasts beside the others. */
+export async function payFromKey({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare, maxFeeSompi, isolated }) {
+  if (!isolated) {
+    return withSpendLock(() => payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare, maxFeeSompi }));
+  }
+  const kaspa = await sdk();
+  const net = new kaspa.NetworkId("testnet-14");
+  const from = assertPayAddress(fromAddr);
+  const rpc = await openIsolatedRpc(kaspa, net);
+  let prepared = null;
+  try {
+    const dag = await withTimeout(rpc.getBlockDagInfo(), 8000, "Reading Testnet-10 tip took too long.");
+    const listed = await withTimeout(
+      rpc.getUtxosByAddresses([from]),
+      20000,
+      "Reading coins took too long."
+    );
+    const rate = await feeRateFor(rpc, rateOf || payFeeRate);
+    prepared = await withSpendLock(() =>
+      payFromKeyInner({
+        privHex,
+        fromAddr,
+        toAddr,
+        sompi,
+        drain,
+        onStep,
+        rateOf,
+        spare,
+        maxFeeSompi,
+        detached: true,
+        preset: {
+          rpc,
+          entries: listed.entries,
+          virtualDaa: dag.virtualDaaScore ?? 0,
+          rate,
+        },
+      })
+    );
+    const txids = [];
+    for (const batch of prepared.batches || []) {
+      const txid = await withTimeout(
+        batch.pending.submit(prepared.rpc),
+        20000,
+        "The Testnet-10 node did not take the send."
+      );
+      txids.push(String(txid));
+    }
+    if (!txids.length) throw new Error(splitSendMessage(0n, 0n));
+    return { ok: true, from: prepared.from, to: prepared.to, sompi: prepared.sent, txids };
+  } catch (err) {
+    for (const batch of (prepared && prepared.batches) || []) releaseCoins(batch.used);
+    throw err;
+  } finally {
+    await closeRpc(rpc);
+  }
+}
+
+async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep, rateOf, spare, maxFeeSompi, detached, preset }) {
   const step = (name, extra) => {
     if (onStep) onStep(name, extra);
   };
@@ -355,28 +411,41 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
   } catch {
     throw new Error("The signing key could not be read.");
   }
-  const derived = String(privateKey.toAddress("testnet-10")).trim();
+  const derived = String(privateKey.toAddress("testnet-14")).trim();
   if (derived.toLowerCase() !== from.toLowerCase()) throw new Error("The signing key does not match the address.");
-  const net = new kaspa.NetworkId("testnet-10");
+  const net = new kaspa.NetworkId("testnet-14");
   let rpc = null;
   const txids = [];
+  const signed = [];
   let sent = 0n;
   try {
-    rpc = await borrowPayRpc(kaspa, net, step);
+    if (preset) {
+      rpc = preset.rpc;
+    } else {
+      rpc = await borrowPayRpc(kaspa, net, step);
+    }
     step("Gathering coins");
-    const dag = await withTimeout(rpc.getBlockDagInfo(), 8000, "Reading Testnet-10 tip took too long.");
-    const virtualDaa = dag.virtualDaaScore ?? 0;
-    let { entries } = await withTimeout(
-      rpc.getUtxosByAddresses([from]),
-      isBuildWallet(to) ? 180_000 : 20_000,
-      "Reading coins took too long."
-    );
+    let entries;
+    let virtualDaa;
+    if (preset) {
+      entries = [...(preset.entries || [])];
+      virtualDaa = preset.virtualDaa ?? 0;
+    } else {
+      const dag = await withTimeout(rpc.getBlockDagInfo(), 8000, "Reading Testnet-10 tip took too long.");
+      virtualDaa = dag.virtualDaaScore ?? 0;
+      const listed = await withTimeout(
+        rpc.getUtxosByAddresses([from]),
+        isBuildWallet(to) ? 180_000 : 20_000,
+        "Reading coins took too long."
+      );
+      entries = listed.entries;
+    }
     entries = freeCoins([...entries].filter((entry) => isMatureEntry(entry, virtualDaa))).sort((a, b) => {
       const aa = BigInt(a.amount);
       const bb = BigInt(b.amount);
       return aa < bb ? 1 : aa > bb ? -1 : 0;
     });
-    const rate = await feeRateFor(rpc, rateOf || payFeeRate);
+    const rate = preset && preset.rate != null ? preset.rate : await feeRateFor(rpc, rateOf || payFeeRate);
     const slack = BigInt(Math.ceil(rate)) * 50_000n;
     if (drain) {
       const changeFloor = slack > 20_000_000n ? slack : 20_000_000n;
@@ -399,6 +468,7 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
         networkId: net,
       });
       for (const pending of transactions) {
+        assertFeeCap(pending, picked, maxFeeSompi);
         const used = coinsFromPending(pending);
         holdCoins(used);
         try {
@@ -468,10 +538,15 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
         networkId: net,
       });
       for (const pending of transactions) {
+        assertFeeCap(pending, picked, maxFeeSompi);
         const used = coinsFromPending(pending);
         holdCoins(used);
         try {
           await pending.sign([privateKey]);
+          if (detached) {
+            signed.push({ pending, used });
+            continue;
+          }
           step("Broadcasting", { detail: guard + " of " + guardMax });
           const txid = await withTimeout(pending.submit(rpc), 20000, "The Testnet-10 node did not take the send.");
           txids.push(String(txid));
@@ -483,10 +558,18 @@ async function payFromKeyInner({ privHex, fromAddr, toAddr, sompi, drain, onStep
       }
       sent += chunk;
     }
+    if (detached) {
+      if (!signed.length) throw new Error(splitSendMessage(0n, 0n));
+      return { ok: true, detached: true, rpc, batches: signed, from, to, sent: sent.toString() };
+    }
     if (!txids.length) throw new Error(splitSendMessage(0n, 0n));
     return { ok: true, from, to, sompi: sent.toString(), txids };
   } catch (err) {
-    await discardPayRpc(rpc);
+    for (const batch of signed) releaseCoins(batch.used);
+    if (!preset) {
+      if (detached) await closeRpc(rpc);
+      else await discardPayRpc(rpc);
+    }
     throw err;
   }
 }

@@ -31,6 +31,7 @@ export function recordClaim(row) {
     txids: row.txids || [],
     at: row.at || Date.now(),
     ip: row.ip || "",
+    ...(row.halt ? { halt: true } : {}),
   });
   save(data);
   return data.claims;

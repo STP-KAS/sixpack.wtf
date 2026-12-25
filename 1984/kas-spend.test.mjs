@@ -11,15 +11,15 @@ test("a shop buy names this square's ledger, and a tKAS swap names the transacti
   const shop = payKind("shop");
   const lock = payKind("lock");
   assert.match(shop, /square's ledger/);
-  assert.match(shop, /SquarePeg spend is a Testnet 10 lock/);
-  assert.match(lock, /Testnet 10 payment/);
+  assert.match(shop, /SquarePeg spend is a Testnet 14 lock/);
+  assert.match(lock, /Testnet 14 payment/);
   assert.match(lock, /square's own ledger/);
   const bank = payKind("bank");
   const covenant = payKind("covenant");
   assert.match(bank, /SquarePeg script/);
   assert.match(bank, /cannot sign the script/);
   assert.match(bank, /Redeem returns that lock/);
-  assert.equal(covenant, "This is a SquarePeg lock on Testnet 10. The script holds your tKAS. K Dollar is the classroom invoice. Redeem returns the tKAS.");
+  assert.equal(covenant, "This is a SquarePeg lock on Testnet 14. The script holds your tKAS. K Dollar is the classroom invoice. Redeem returns the tKAS.");
   assert.doesNotMatch(covenant, /Argent|vProg|KCC-20|POCencept|KUSDT|not dollars/);
   assert.doesNotMatch(bank, /Argent|vProg|not dollars/);
   assert.match(shop, /share of tKAS goes to the reserve/);
@@ -27,7 +27,7 @@ test("a shop buy names this square's ledger, and a tKAS swap names the transacti
   assert.equal(settleLine(false), "Settled on this ledger.");
   const client = readFileSync(new URL("./client.mjs", import.meta.url), "utf8");
   assert.match(client, /info\.kind \? settleLine\(!!chain\)/);
-  assert.match(client, /Waiting for Testnet 10 to settle/);
+  assert.match(client, /Waiting for Testnet 14 to settle/);
   assert.match(client, /confirmations are still ongoing/);
   assert.match(client, /Miner fee is extra KAS/);
   assert.doesNotMatch(client, /Miner fee is extra tKAS/);
@@ -82,16 +82,15 @@ test("a shop buy and a swap ask on the page", () => {
   assert.equal(buyAskLine("", ""), "You want to buy this for this?");
 });
 
-test("open tx points at that Testnet 10 transaction", () => {
+test("open tx stays blank while Testnet 14 has no explorer", () => {
   const id = "a7a042501c32cfede58d8672b12a86deaaa2f538606d82002d2e286e689028e7";
-  const url = "https://tn10.kaspa.stream/transactions/" + id;
-  assert.equal(tn10TxUrl(id), url);
-  assert.equal(tn10TxUrl(id.toUpperCase()), url);
-  assert.equal(tn10TxUrl({ txid: id }), url);
-  assert.equal(tn10TxUrl("Tx " + id), url);
+  assert.equal(tn10TxUrl(id), "");
+  assert.equal(tn10TxUrl(id.toUpperCase()), "");
+  assert.equal(tn10TxUrl({ txid: id }), "");
+  assert.equal(tn10TxUrl("Tx " + id), "");
   assert.equal(tn10TxUrl(""), "");
   assert.equal(tn10TxUrl("[object Object]"), "");
-  assert.equal(tn10TxUrl(url).includes("/txs/"), false);
+  assert.equal(tn10TxUrl("https://tn10.kaspa.stream/transactions/" + id), "");
 });
 
 test("a wallet shop payment asks before it signs, then signs, and a pasted txid is only claimed", () => {

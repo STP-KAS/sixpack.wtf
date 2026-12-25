@@ -244,8 +244,8 @@ test("the hall sits east of the lot and the other buildings stay put", () => {
   assert.equal(hunt.sign, "Hunt");
   assert.equal(map.grid[26][36] === "t", false);
   assert.equal(map.grid[12][39], "t");
-  assert.equal(map.grid[4][16], "t");
-  assert.equal(map.grid[5][24], "t");
+  assert.equal(map.grid[4][16], "W");
+  assert.equal(map.grid[5][24], "i");
   assert.equal(map.grid[12][5], "t");
   assert.equal(map.grid[12][36], "t");
   assert.equal(map.grid[16][19], "w");

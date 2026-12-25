@@ -530,5 +530,5 @@ test("a pasted kaspatest address is the address that stays", () => {
   assert.equal(assertTestnet(clean.slice(0, 15) + "\u200b" + clean.slice(15)), clean);
   assert.throws(() => assertTestnet("kaspa:" + body), /Mainnet/);
   assert.throws(() => assertTestnet("https://example.test/kaspa:" + body), /Mainnet/);
-  assert.throws(() => assertTestnet("kaspatest:qq"), /Testnet-10/);
+  assert.throws(() => assertTestnet("kaspatest:qq"), /Testnet-14/);
 });

@@ -111,7 +111,7 @@ const state = {
 const SIM_LINE = "You are back on the square, in the roadster. You returned to a simulation of a simulation of a simulation, 255524 deep.";
 
 const PRIVACY =
-  "A .kas name that contains your name, your X handle, or anything that points at you ties this public spending to you. Pay at a shop and that payment sits on Testnet-10 next to the name. This desk prefers a plain kaspatest address, or a .kas name that does not identify you. To register a name for another address, use the KNS app. This page inscribes the funded test wallet on this tab.";
+  "A .kas name that contains your name, your X handle, or anything that points at you ties this public spending to you. Pay at a shop and that payment sits on Testnet-14 next to the name. This desk prefers a plain kaspatest address, or a .kas name that does not identify you. To register a name for another address, use the KNS app. This page inscribes the funded test wallet on this tab.";
 
 let guestBusy = false;
 
@@ -580,9 +580,9 @@ function paintChrome() {
   const named = guestOn && id.label && String(id.label).endsWith(".kas");
   you.innerHTML =
     "<h2>Who is paying</h2>" +
-    "<p class=\"fine\">A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. This money is tKAS, Testnet-10 KAS. With tKAS you can go to the bank and swap for K Dollar.</p>" +
+    "<p class=\"fine\">A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. This money is tKAS, Testnet-14 KAS. With tKAS you can go to the bank and swap for K Dollar.</p>" +
     shorlessGateHtml() +
-    '<p class="fine">Testnet 10 only. A mainnet wallet is refused. Never a seed. Shorless seedless mode never exports the key.</p>' +
+    '<p class="fine">Testnet 14 only. A mainnet wallet is refused. Never a seed. Shorless seedless mode never exports the key.</p>' +
     '<button type="button" id="use-guest">Use a funded test address</button>' +
     '<button type="button" id="log-out">Log out</button>' +
     '<p class="warn">' + esc(GUEST_DISCLAIMER) + "</p>" +
@@ -596,7 +596,7 @@ function paintChrome() {
     '<label>.kas name, if you already have one<input id="kasname" spellcheck="false" autocomplete="off" placeholder="name.kas" value="' + esc(id.kind === "name" ? id.label : "") + '"></label>' +
     '<button type="button" id="use-name">Use this name</button>' +
     '<p class="warn">' + esc(PRIVACY) + '</p>' +
-    '<p class="fine"><a href="https://app.knsdomains.org" target="_blank" rel="noopener">KNS app</a> · <a href="https://tn10.knsdomains.org" target="_blank" rel="noopener">TN10 names</a></p>';
+    '<p class="fine"><a href="https://app.knsdomains.org" target="_blank" rel="noopener">KNS app</a> · Testnet 14 has no KNS index yet. A .kas name on this square still opens here. The KNS app is the TN10 index this desk does not use.</p>';
   const addrBox = document.getElementById("addr");
   const nameBox = document.getElementById("kasname");
   if (addrBox && keepAddr != null) {
@@ -1006,7 +1006,7 @@ function koniKas(sompi) {
 
 async function readKoni() {
   const body = await api("/api/1984/koni");
-  const lines = ["KONI", "TN10", "accepted block"];
+  const lines = ["KONI", "TN14", "accepted block"];
   const accepted = body && body.ok && body.accepted && body.accepted.id;
   const reward = body && body.ok && body.reward && body.reward.id;
   if (accepted || reward) {
@@ -1181,15 +1181,15 @@ async function switchToTn10(kind) {
   const label = kind === "kasware" ? "Kasware" : "Kastle";
   const w = kind === "kasware" ? window.kasware : window.kastle;
   if (!w || typeof w.switchNetwork !== "function") {
-    throw new Error(label + " has no network switch on this page. Set Testnet 10 in the wallet, then click again.");
+    throw new Error(label + " has no network switch on this page. Set Testnet 14 in the wallet, then click again.");
   }
   try {
-    await w.switchNetwork(kind === "kasware" ? "kaspa_testnet_10" : "testnet-10");
+    await w.switchNetwork(kind === "kasware" ? "kaspa_testnet_14" : "testnet-14");
   } catch (err) {
     const detail = err && err.message ? String(err.message) : "";
     throw new Error(
-      label + " did not switch to Testnet 10." +
-      (detail ? " " + detail : " On a phone the wallet cannot switch from a page. Set Testnet 10 in the wallet, then click again."),
+      label + " did not switch to Testnet 14." +
+      (detail ? " " + detail : " On a phone the wallet cannot switch from a page. Set Testnet 14 in the wallet, then click again."),
     );
   }
 }
@@ -1201,14 +1201,14 @@ async function connectWallet(kind) {
     return;
   }
   const name = kind === "kasware" ? "Kasware" : "Kastle";
-  gateStatus("Opening " + name + " on Testnet 10…");
-  say(name + ": approve the login. This page accepts Testnet 10 only.");
+  gateStatus("Opening " + name + " on Testnet 14…");
+  say(name + ": approve the login. This page accepts Testnet 14 only.");
   const got = await kit.connect(kind);
   let switchError = "";
   try {
     await switchToTn10(kind);
   } catch (err) {
-    switchError = err && err.message ? err.message : name + " did not switch to Testnet 10.";
+    switchError = err && err.message ? err.message : name + " did not switch to Testnet 14.";
   }
   await new Promise((resolve) => setTimeout(resolve, 300));
   let address = await readLiveAddress(kind);
@@ -1218,7 +1218,7 @@ async function connectWallet(kind) {
     try {
       await switchToTn10(kind);
     } catch (err) {
-      switchError = switchError || (err && err.message) || name + " did not switch to Testnet 10.";
+      switchError = switchError || (err && err.message) || name + " did not switch to Testnet 14.";
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
     const again = await readLiveAddress(kind);
@@ -1232,19 +1232,19 @@ async function connectWallet(kind) {
     try {
       await kit.logout();
     } catch (_) {}
-    gateStatus("Testnet 10 only. Mainnet was refused.", true);
-    say(name + " is not on Testnet 10. Set Testnet 10 in the wallet and click again. Mainnet is refused.", true);
+    gateStatus("Testnet 14 only. Mainnet was refused.", true);
+    say(name + " is not on Testnet 14. Set Testnet 14 in the wallet and click again. Mainnet is refused.", true);
     if (switchError) say(switchError, true);
     return;
   }
   await enterAddress(address, name);
-  if (switchError) say(name + " is on Testnet 10. The wallet did not switch from this page.");
+  if (switchError) say(name + " is on Testnet 14. The wallet did not switch from this page.");
 }
 
 const GUEST_STEPS = [
   "Checking today's test wallets",
-  "Making a Testnet-10 address",
-  "Connecting to Testnet-10",
+  "Making a Testnet-14 address",
+  "Connecting to Testnet-14",
   "Gathering coins",
   "Putting the coins together",
   "Signing the send",
@@ -1279,7 +1279,7 @@ function paintGuestWait(step, detail) {
   note.className = "gate-wait-note";
   note.textContent = detail
     ? detail + ". Leave this tab open."
-    : "Leave this tab open. This wallet shows up when Testnet 10 takes the coins.";
+    : "Leave this tab open. This wallet shows up when Testnet 14 takes the coins.";
   el.append(note);
 }
 
@@ -1290,7 +1290,7 @@ async function postGuest() {
       const res = await fetch(base + "/api/1984/guest", {
         method: "POST",
         headers: ledgerHeaders({ "content-type": "application/json" }),
-        body: JSON.stringify({ network: "testnet-10", life: PAGE_LIFE, progress: true, browser: browserMarker(boxes()) }),
+        body: JSON.stringify({ network: "testnet-14", life: PAGE_LIFE, progress: true, browser: browserMarker(boxes()) }),
         signal: AbortSignal.timeout(20000),
       });
       const text = await res.text();
@@ -1349,7 +1349,7 @@ async function startGuest(onStep) {
     if (body && body.step && onStep) onStep(body.step, body.detail || "");
     if (body && body.pending && body.job && posted.base) body = await pollGuest(posted.base, body.job, onStep);
     if (!body || !body.ok || !body.address || !body.token || body.key || body.privateKey) {
-      return { ok: false, error: (body && body.error) || "No test wallet. Use your own Testnet-10 wallet if you want the history kept." };
+      return { ok: false, error: (body && body.error) || "No test wallet. Use your own Testnet-14 wallet if you want the history kept." };
     }
     setIdentity({ address: body.address, label: "test tab", kind: "guest", token: body.token });
     if (state.id.kind !== "guest" || state.id.token !== body.token) {
@@ -1383,7 +1383,7 @@ async function keepGuest() {
   if (state.id.kind !== "guest" || !state.id.token) return;
   const body = await api("/api/1984/guest/keep", {
     method: "POST",
-    body: JSON.stringify({ token: state.id.token, address: state.id.address, network: "testnet-10", life: PAGE_LIFE }),
+    body: JSON.stringify({ token: state.id.token, address: state.id.address, network: "testnet-14", life: PAGE_LIFE }),
   });
   if (body.ok) return;
   const msg = String(body.error || "");
@@ -1482,15 +1482,15 @@ function sessionLine(walletName, loaded) {
   if (!loaded || !loaded.ok) return "The till did not answer. This address is set. Its history is not loaded yet.";
   if (accountHasHistory(loaded.account)) {
     return walletName
-      ? walletName + " is on Testnet 10. This address already has a history."
+      ? walletName + " is on Testnet 14. This address already has a history."
       : "This address already has a history. It is loaded.";
   }
   return walletName
-    ? walletName + " is on Testnet 10. Started a session for this address."
+    ? walletName + " is on Testnet 14. Started a session for this address."
     : "Started a session for this address.";
 }
 
-const FUNDED_NEED = "That address has no tKAS. This money is tKAS, Testnet-10 KAS. Use a funded test address. With tKAS you can go to the bank.";
+const FUNDED_NEED = "That address has no tKAS. This money is tKAS, Testnet-14 KAS. Use a funded test address. With tKAS you can go to the bank.";
 const FUNDED_UNREAD = "That address could not be read. A funded address already holds tKAS. This money is tKAS. With tKAS you can go to the bank.";
 
 async function fundedEnough(address) {
@@ -1529,7 +1529,7 @@ function gateAddressProblem(value) {
     assertTestnet(raw);
     return "";
   } catch (err) {
-    return (err && err.message) || "Use a Testnet-10 kaspatest: address.";
+    return (err && err.message) || "Use a Testnet-14 kaspatest: address.";
   }
 }
 
@@ -1577,7 +1577,7 @@ async function useName(from) {
     return;
   }
   if (!body.found) {
-    const msg = "That name is not on the TN10 KNS resolver. Create it at KNS, or keep the kaspatest address.";
+    const msg = "That name is not on this square. Testnet 14 has no KNS index yet. Keep the kaspatest address.";
     say(msg, true);
     if (gateIsOpen()) gateStatus(msg, true);
     return;
@@ -2614,7 +2614,7 @@ function paintShop(shopId) {
     rows + txid +
     "<p class=\"fine\">" + esc(payKind("shop")) + "</p>" +
     "<p class=\"fine\">" + esc(SWAP_PAY) + " No tKAS, go to the bank. No POCencept, or no KUSDT, go to the bank and swap.</p>" +
-    "<p class=\"fine\">One rail for this buy. A buy asks on this page, then OK. The wallet opens only when you swap tKAS at the bank. The miner fee on that swap is 87 times the standard Testnet 10 rate, and it is extra KAS.</p></div>";
+    "<p class=\"fine\">One rail for this buy. A buy asks on this page, then OK. The wallet opens only when you swap tKAS at the bank. The miner fee on that swap is 87 times the standard Testnet 14 rate, and it is extra KAS.</p></div>";
   document.getElementById("stall-close").onclick = () => closeCounter();
   wirePlaceExit();
   const pasted = document.getElementById("txid");
@@ -3015,7 +3015,7 @@ function paintBank() {
       "<p>The purse is practice coins. Shops spend the purse first. The purse does not come back as tKAS.</p>" +
       "<p>The public swap is tKAS against K Dollar. Old POCencept and KUSDT piles stay in this book. They are off the bank hall.</p>" +
       "<p>K Dollar has no freeze switch on this classroom. Redeem of tKAS already locked still pays.</p>" +
-      "<p>The miner fee is always KAS. On a tKAS send it is extra. It is 87 times the standard Testnet 10 rate. The price is not reduced to pay the miner. A redeem does not take the fee out of the lock.</p>" +
+      "<p>The miner fee is always KAS. On a tKAS send it is extra. It is 87 times the standard Testnet 14 rate. The price is not reduced to pay the miner. A redeem does not take the fee out of the lock.</p>" +
       "<p>A tKAS payment smaller than the quote does not buy the item and does not mint a tag.</p>" +
       "<p>Sending the same accepted txid again, for the same address and the same purchase, returns the receipt already written. A different item or a different address with that txid is refused.</p>" +
       "<p>A lock writes the tag at the quote in that moment and has to increase the amount. Redeem returns the tKAS that was locked. A later quote does not reprice it. A negative threshold counts as zero. POCencept and KUSDT keep different extension commitments, so they do not mix. A freeze changes the KUSDT commitment. A funded test wallet on this tab locks tKAS in a SquarePeg covenant. The script returns that tKAS on redeem. A shop spend sends that share to the reserve. An exchange flips the rail and keeps the sompi. A pasted address still sends tKAS to the reserve, because this tab cannot sign that covenant. Practice coins stay on this square. KCC-20 is Final. The POCencept and KUSDT covenants are separate from this SquarePeg lock.</p>" +
@@ -3042,7 +3042,7 @@ function paintBank() {
       '<option value="' + id + '"' + (id === selected ? " selected" : "") + ">" + DEX_ASSET[id] + "</option>"
     ).join("");
     const kusdNote = dexFrom === "kusd" || dexTo === "kusd"
-      ? '<p class="fine">KUSD locks tKAS at this quote. That tKAS stays until redeem. Send moves the claim. No freeze. Experimental. Testnet-10. Not Kaspa core.</p>' +
+      ? '<p class="fine">KUSD locks tKAS at this quote. That tKAS stays until redeem. Send moves the claim. No freeze. Experimental. Testnet-14. Not Kaspa core.</p>' +
         (dexFrom === "kusd"
           ? '<div class="kw-row"><input id="kusd-to" placeholder="kaspatest address" autocomplete="off"><button type="button" id="kusd-send">Send</button></div>'
           : "")
@@ -3431,7 +3431,7 @@ async function promiseHunt(id) {
       txid = typed ? typed.value.trim() : shopTxid;
       if (!txid) {
         revealPaste("hunt-txid");
-        say("Paste the Testnet 10 txid. The wallet stays closed on this row.", true);
+        say("Paste the Testnet 14 txid. The wallet stays closed on this row.", true);
         return;
       }
     }
@@ -3465,7 +3465,7 @@ async function promiseHunt(id) {
     } else if (snapped.held) {
       say("Your tKAS is held for this pack. It pays when the other promises on this row pay.");
     } else if (snapped.ready) {
-      say("Paste the Testnet 10 txid. The wallet stays closed on this row.", true);
+      say("Paste the Testnet 14 txid. The wallet stays closed on this row.", true);
     } else if (snapped.error) {
       say("Your promise is on the ledger. It pays when enough promises clear.");
     } else say("Your promise is still on the ledger.");
@@ -3632,7 +3632,7 @@ function streamPlayerHtml(row) {
       '<button type="button" class="buy" data-si-buy="olaf">Pay ' + esc(price) + " OLAF</button>" +
       "</div>" +
       (state.id && state.id.address && state.id.kind !== "guest"
-        ? '<label class="si-txid">Testnet 10 txid, for a pasted tKAS payment<input id="si-txid" autocomplete="off"></label>'
+        ? '<label class="si-txid">Testnet 14 txid, for a pasted tKAS payment<input id="si-txid" autocomplete="off"></label>'
         : "")
     : "";
   const down = mine ? '<button type="button" data-si-remove="' + esc(row.id) + '">Take this title down</button>' : "";
@@ -3767,7 +3767,7 @@ async function buyStreamTitle(rail) {
       const typed = document.getElementById("si-txid");
       txid = typed ? typed.value.trim() : "";
       if (!txid) {
-        say("Paste the Testnet 10 txid. The wallet stays closed for this title.", true);
+        say("Paste the Testnet 14 txid. The wallet stays closed for this title.", true);
         return;
       }
     }
@@ -3782,7 +3782,7 @@ async function buyStreamTitle(rail) {
       ...(olafSpend ? { inputs: olafSpend.inputs, change: olafSpend.change } : {}),
     }, 90000);
     if (body && body.ready) {
-      say("Paste the Testnet 10 txid. The wallet stays closed for this title.", true);
+      say("Paste the Testnet 14 txid. The wallet stays closed for this title.", true);
       return;
     }
     if (!body || !body.ok) {
@@ -3914,7 +3914,7 @@ function paintRules() {
     "<p>Rails you allow. Leave all off to allow every rail.</p>" + rails +
     '<button type="button" id="save-rules">Save rules</button>' +
     '<p class="fine">The live quote sets a tKAS shop price and the tag written when tKAS is locked. Redeem returns that locked tKAS. It does not pay a new dollar price. PegLab is the classroom where a thin peg breaks. This bank is not that peg. Grams are not this dollar. BitCoffee\'s covenant KUSD is a different object and is not minted here.</p>' +
-    '<p class="fine">A real covenant would enforce this on Testnet-10 without trusting this page. SilverScript and the Kaspero freelancer sheet are on the bench. This page checks the rule before it moves a ledger balance. A vProg guest can sequence a step. This square does not claim the shop spend is that step.</p>';
+    '<p class="fine">A real covenant would enforce this on Testnet-14 without trusting this page. SilverScript and the Kaspero freelancer sheet are on the bench. This page checks the rule before it moves a ledger balance. A vProg guest can sequence a step. This square does not claim the shop spend is that step.</p>';
   document.getElementById("save-rules").onclick = saveRules;
   wirePlaceExit();
 }
@@ -3931,14 +3931,14 @@ function paintBench() {
 
 function paintGuide() {
   panel.innerHTML =
-    '<div class="stall-head"><h2>How to try this on Testnet 10</h2>' + placeActs("") + "</div>" +
+    '<div class="stall-head"><h2>How to try this on Testnet 14</h2>' + placeActs("") + "</div>" +
     "<ol>" +
-    "<li>A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. The welcome gate takes that address. This money is tKAS, Testnet-10 KAS. With tKAS you can go to the bank. The same browser gets the same funded wallet. If this desk cannot tell it is the same browser, it says so. A mainnet address is refused.</li>" +
-    "<li>A kaspatest address, or a .kas name that already resolves on TN10, is accepted when that address already holds tKAS. An empty address stays outside. The welcome gate takes a funded address.</li>" +
+    "<li>A funded wallet is prefunded with tKAS. Spend it at will. There is no risk. tKAS is worthless. The welcome gate takes that address. This money is tKAS, Testnet-14 KAS. With tKAS you can go to the bank. The same browser gets the same funded wallet. If this desk cannot tell it is the same browser, it says so. A mainnet address is refused.</li>" +
+    "<li>A kaspatest address, or a .kas name this square already knows, is accepted when that address already holds tKAS. Testnet 14 has no KNS index yet. An empty address stays outside. The welcome gate takes a funded address.</li>" +
     "<li>Need coins: Use a funded test address on the welcome gate. The list of those addresses is on 1984 raw idea. The faucet is closed. Mine your own tKAS. The practice purse is in the books desk at the bank. That purse is play money.</li>" +
     "<li class=\"only-desk\">On a computer, hold the left mouse button and move to look all the way around. Click the ground to point where you walk, or use the keyboard. Stand next to a building and click it to walk in. The bank opens as a swap. In the cafe, take a seat and the menu blinks, or order at the blinking counter. The mint opens as soon as you walk in. The market opens at the counter. Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Once it is yours, Launch into space is the gold button. The showroom still opens when you click Pike or the sign. W A S D move the way you look. The arrow keys do too. G gets in or out. Get out is the gold button. Esc closes the card, then leaves the room. Square leaves too. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema.</li>" +
     "<li class=\"only-phone\">On a phone, drag a finger to look. Tap the ground to walk or drive. Tap a building you are next to and you walk in. Sit in the cafe, then the menu or the card. The mint and the bank open as soon as you walk in. Square leaves the room. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema. Buy a roadster. See what happens. That gold button is on the square, and the parking lot sells it. Once it is yours, Launch into space is the gold button. Get out walks. Use a funded test address. This money is tKAS. With tKAS you can go to the bank.</li>" +
-    "<li>To pay for something, swap tKAS for K Dollar at the bank, or mint K Dollar in the mint building. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS. A shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 10 rate, and it is extra KAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
+    "<li>To pay for something, swap tKAS for K Dollar at the bank, or mint K Dollar in the mint building. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS. A shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 14 rate, and it is extra KAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
     "<li>Venn's bank opens as a swap. You pay one asset and you receive another. tKAS is the coin. K Dollar is the classroom invoice. The bank locks already-held tKAS in a SquarePeg covenant and invoices K Dollar at the live quote. Redeem returns that lock. A later quote does not reprice it. This is not Kaspa Dollar the product and not a stablecoin. The Result line says whether a swap landed. While the wallet is opening for a tKAS swap, the steps stay on the card. What are the rails? opens the same note. Rails is the short page.</li>" +
     "<li>Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Click the car or the sign on the lot. Once it is yours, you are in the car and Launch into space is the large gold button. Get out is the other gold button. Thrusters show while it moves. Inside a shop you are on foot. In the cafe, take a seat and the menu blinks, or order at the counter. The mint opens when you walk in. Launch, while you are in the car and outside, plays two short films beside the rocket first, with the sound on, for context. The left film plays, then the right film. A bar fills across both films, so the launch is on its way. The launch starts when the second film ends. When both films are done, those screens go. The stack stands on the launch mount. The tower stands beside it. The ship lifts off the mount when the count reaches zero. Communications play on the launch, then stay quiet. They stay off in space. The ship and the booster separate in a short shot. After the booster is gone, the ship coasts, then the roadster leaves. The coast and the release stay quiet. A bar fills until the car leaves the ship. End the flight shows then. Simulation theory is the click after you end it. That button warns that it brings you back to the simulation on Earth. From there you can pay for the Moon, Mars, Jupiter, Saturn, or go into the abyss, with tKAS, POCencept stable, KUSDT stable, or OLAF. Go into the abyss: the roadster leaves Earth, flies through the Milky Way, and keeps going past it. The old roadster is already out there. The way there is ten seconds. The Moon, Mars, Jupiter, and Saturn fill the window the way the Earth does. Once you arrive, the same rails can send you to another world, or into the abyss. The card lines are the flight. On that hop the end popup waits ten seconds.</li>" +
     "<li>The Moon map is NASA. Mars and Jupiter are <a href=\"https://www.solarsystemscope.com/textures\" target=\"_blank\" rel=\"noopener\">Solar System Scope</a>, CC BY 4.0. The Earth limb plays the Earth film. One play is one full turn, west to east. The Earth is already turning on the pad, before liftoff, and the turn is slow. The Saturn cruise plays the Saturn film.</li>" +
@@ -3949,7 +3949,7 @@ function paintGuide() {
     "<li>The goal of a peer-to-peer chain is a settlement between two people, including while almost nobody takes the coin. That bill is a car, an SI service, a game purchase, or a rented service. The ceiling is a till a stranger can receive on. Proof of stake hands the next block to coins already held. Kaspa is proof of work. It sequences the coin now. Sequencing applications on that work is in process, and this square is not that product. <a href=\"https://github.com/STP-KAS/stable-staghunt-theory/blob/main/CEILING.md\" target=\"_blank\" rel=\"noopener\">The ceiling</a> is the longer note.</li>" +
     "<li>The best case is stable money you can spend anywhere. Kaspa is volatile. A stable is the other way to hold a spend. Without one of those, the coin has no point. Peer to peer is the payment. Five percent of this portfolio is crypto. A profit stays in crypto, in a stable, to hold or to spend, rather than cashed out to fiat. The use is to spend it, and to use it, fast, anywhere. Applications and the other utilities matter as much as the coin, and sometimes more. Kaspa needs both before it leaves the bubble. Proof of stake offers part of that spend. It does not offer what scalable proof of work offers. That is settled. This square is still the classroom.</li>" +
     "<li>Mint is the building with the Mint sign. Walk in and the mint card is open on Mint K Dollar. 5 tKAS, 20 tKAS, 50 tKAS, 200 tKAS, or Max locks already-held tKAS and invoices classroom K Dollar at the live quote. Spend it at the cafe, the market, cinema, and the roadster. Redeem returns this lock. It is not Kaspa Dollar the product, not a stablecoin, and not a KSD mint. Miners are paid tKAS. They do not mint dollars into a pool. Max leaves the miner fee. Name, Trade, and About sit under that line for open-name square-ledger tokens. Trade offers one open name for another. Copy puts an address on the clipboard. Mint more, send, or open a new name. Only the address that opened a name can mint more of it. The card shows that address. KAS, tKAS, USDT, KUSDT, POC, POCencept, OLAF, and 1984 are reserved. Open names sit on the card. Click a name to see the addresses, the amounts, and the ledger lines. A name that has reached its cap is under Completed. It is a square-ledger token. KCC-20 is Final. This open name is not the POCencept or KUSDT covenant. Type 0 in Cap for no cap. There is no maximum.</li>" +
-    "<li>Layer-Kaspa is on the side rail. Open a .kas name, or make one. The funded test wallet on this tab can inscribe more than one name. The first name is the default. domain/address on the balance bar changes it. This square keeps an index of names it inscribed or verified. The KNS testnet index is still the network record. No covenant is deployed. Visitors see the page. Only the owner can change it. The window has the title, a tagline, the welcome, a color, a link, and offers. A private note is separate. A short one is ciphertext in a Testnet-10 payload. A longer one stays encrypted on this desk. A pasted address uses the KNS app. This layer does not hide the path. It is not Tor.</li>" +
+    "<li>Layer-Kaspa is on the side rail. Open a .kas name, or make one. The funded test wallet on this tab can inscribe more than one name. The first name is the default. domain/address on the balance bar changes it. This square keeps an index of names it inscribed or verified. The KNS testnet index is still the network record. No covenant is deployed. Visitors see the page. Only the owner can change it. The window has the title, a tagline, the welcome, a color, a link, and offers. A private note is separate. A short one is ciphertext in a Testnet-14 payload. A longer one stays encrypted on this desk. A pasted address uses the KNS app. This layer does not hide the path. It is not Tor.</li>" +
     "<li>Kachat is on the side rail. Paste the other kaspatest address and send a handshake. They accept it. Then you send messages. Each step is 0.01 POCencept. Messages only. The KaChat app on the chain is a different program.</li>" +
     "<li>Vault is on the side rail. It keeps a note on this square ledger and a rule for who may read it and when. The labels are a note, an NDA, an enterprise file, or other. A real secret does not belong here. This page checks the readers and the time. A covenant mark is a label. No covenant is deployed. Seal keeps the note and the rule.</li>" +
     "<li>Rules: a daily cap, a shop list, a rail list, a confirm line.</li>" +
@@ -3973,7 +3973,7 @@ async function post(path, body, timeout) {
   const token = body && Object.prototype.hasOwnProperty.call(body, "token") ? body.token : guestToken();
   return api(path, {
     method: "POST",
-    body: JSON.stringify({ ...body, token, address: state.id.address, network: "testnet-10" }),
+    body: JSON.stringify({ ...body, token, address: state.id.address, network: "testnet-14" }),
     timeout,
   });
 }
@@ -4048,7 +4048,7 @@ function payingLine() {
 }
 
 function signerRefusal(plan) {
-  if (plan === "mainnet") return "The wallet is on mainnet. This square takes Testnet 10 only. Nothing moved.";
+  if (plan === "mainnet") return "The wallet is on mainnet. This square takes Testnet 14 only. Nothing moved.";
   if (plan === "mismatch") return "The open wallet is a different address than this page. Nothing moved.";
   if (plan === "absent") return "This page is logged in with the wallet, and the extension is not in this tab. Unlock it, then press Lock again. Nothing moved.";
   return "Use a funded test address. This money is tKAS. With tKAS you can go to the bank. Or paste the txid of tKAS already sent to the reserve. Nothing moved.";
@@ -4249,7 +4249,7 @@ async function spend(rail, shop, sku) {
       txid = typed ? typed.value.trim() : shopTxid;
       if (!txid) {
         revealPaste("txid");
-        say("Paste the Testnet 10 txid. The wallet stays closed for a shop. Swapping tKAS at the bank asks the wallet to sign.", true);
+        say("Paste the Testnet 14 txid. The wallet stays closed for a shop. Swapping tKAS at the bank asks the wallet to sign.", true);
         return;
       }
     }
@@ -4320,7 +4320,7 @@ function paySlip(info) {
   }
   const chain = String(info.tx || "").trim();
   const href = tn10TxUrl(chain);
-  const receipt = info.receipt ? "Ledger receipt " + info.receipt + ". No Testnet 10 tx." : "";
+  const receipt = info.receipt ? "Ledger receipt " + info.receipt + ". No Testnet 14 tx." : "";
   if (tx) tx.textContent = chain ? "Tx " + chain : receipt;
   if (kind) kind.textContent = info.kind ? settleLine(!!chain) + " " + info.kind : "";
   if (open) {
@@ -4425,7 +4425,7 @@ async function lock(rail) {
       let steps;
       if (!txid) {
         const who = walletWord();
-        steps = ["Checking the amount", "Opening " + who, "Approve the send in " + who, "Waiting for Testnet 10 to settle", buying ? "Sealing the note" : "Adding the tag"];
+        steps = ["Checking the amount", "Opening " + who, "Approve the send in " + who, "Waiting for Testnet 14 to settle", buying ? "Sealing the note" : "Adding the tag"];
         showSteps(steps, 1, who === "the wallet" ? "The wallet is opening." : who + " is opening.");
         const plan = await signerForSpend();
         if (plan !== "kit" && plan !== "kasware" && plan !== "kastle") {
@@ -4435,15 +4435,15 @@ async function lock(rail) {
           return;
         }
         const named = walletWord(plan);
-        steps = ["Checking the amount", "Opening " + named, "Approve the send in " + named, "Waiting for Testnet 10 to settle", buying ? "Sealing the note" : "Adding the tag"];
+        steps = ["Checking the amount", "Opening " + named, "Approve the send in " + named, "Waiting for Testnet 14 to settle", buying ? "Sealing the note" : "Adding the tag"];
         showSteps(steps, 2, "Approve the send in " + named + ".");
         swapNote("Approve " + shown + " in " + named + ". The miner fee is 87 times the standard rate, and it is extra KAS.", "wait");
         rememberWalletKind(plan);
         txid = await sendFromWallet(plan, sompi);
-        showSteps(steps, 3, "Waiting for Testnet 10 to settle.");
+        showSteps(steps, 3, "Waiting for Testnet 14 to settle.");
       } else {
-        steps = ["Checking the amount", "Waiting for Testnet 10 to settle", buying ? "Sealing the note" : "Adding the tag"];
-        showSteps(steps, 1, "Waiting for Testnet 10 to settle.");
+        steps = ["Checking the amount", "Waiting for Testnet 14 to settle", buying ? "Sealing the note" : "Adding the tag"];
+        showSteps(steps, 1, "Waiting for Testnet 14 to settle.");
       }
       sent = !!txid;
       if (txid) {
@@ -4456,7 +4456,7 @@ async function lock(rail) {
         }
       }
       showSteps(steps, steps.length - 1, buying ? "Sealing the note." : "Adding the tag.");
-      swapNote(buying ? "Waiting for Testnet 10 to settle. Sealing the OLAF note…" : "Waiting for Testnet 10 to settle. Adding the " + name + " tag…", "wait");
+      swapNote(buying ? "Waiting for Testnet 14 to settle. Sealing the OLAF note…" : "Waiting for Testnet 14 to settle. Adding the " + name + " tag…", "wait");
       body = buying
         ? await depositOlafWallet(sompi, txid)
         : await post(rail === "kusd" ? "/api/1984/kusd/mint" : "/api/1984/convert", rail === "kusd" ? { txid } : { rail, txid });
@@ -4534,7 +4534,7 @@ async function redeem(rail) {
     if (!body.ok) {
       punch("shake");
       hideSteps();
-      const kept = body.moved ? " Part of this redeem is already on Testnet 10." : " The tag was put back.";
+      const kept = body.moved ? " Part of this redeem is already on Testnet 14." : " The tag was put back.";
       swapNote("Not redeemed. " + (body.error || "The redeem did not clear.") + kept, "bad");
       await refreshAccount();
       return;
@@ -4764,16 +4764,16 @@ function layerMakeHtml() {
 
 function sealFitText(text) {
   const n = new TextEncoder().encode(text || "").length;
-  if (!n) return "Type a private note. 988 bytes or less can go on Testnet-10 from the funded test wallet. Up to 8000 bytes stays encrypted on this desk.";
+  if (!n) return "Type a private note. 988 bytes or less can go on Testnet-14 from the funded test wallet. Up to 8000 bytes stays encrypted on this desk.";
   if (n > 8000) return n + " bytes. A private note is at most 8000 bytes.";
-  if (n <= 988) return n + " bytes. The funded test wallet can put the ciphertext in a Testnet-10 payload.";
+  if (n <= 988) return n + " bytes. The funded test wallet can put the ciphertext in a Testnet-14 payload.";
   return n + " bytes. Too large for a payload. The ciphertext stays on this desk.";
 }
 
 function sealStatus() {
   const seal = state.account && state.account.seal;
   if (!seal && !sealEcho) return "";
-  const where = seal && seal.where === "chain" ? "Testnet-10 payload" : "this desk";
+  const where = seal && seal.where === "chain" ? "Testnet-14 payload" : "this desk";
   const tx = seal && seal.txid ? " Tx " + seal.txid.slice(0, 10) + "…." : "";
   const held = seal && seal.deskHoldsKey
     ? " This desk holds the funded test key, so it can read this note."
@@ -4788,7 +4788,7 @@ function layerSealHtml() {
   const funded = guest
     ? '<button type="button" id="seal-funded"' + (place === "funded" ? ' class="on"' : "") + ">Funded test wallet</button> "
     : "";
-  return "<p><strong>Private note.</strong> The title, welcome, and offers stay readable. A note of 988 bytes or less goes out as ciphertext in a Testnet-10 payload when the funded test wallet signs it. A larger note, up to 8000 bytes, stays encrypted on this desk. This desk holds that test key, so it can read a note for the funded wallet. A chosen address is sealed in this browser. This desk stores the ciphertext and does not keep the passphrase. No tKAS is sent to that address. No covenant is deployed.</p>" +
+  return "<p><strong>Private note.</strong> The title, welcome, and offers stay readable. A note of 988 bytes or less goes out as ciphertext in a Testnet-14 payload when the funded test wallet signs it. A larger note, up to 8000 bytes, stays encrypted on this desk. This desk holds that test key, so it can read a note for the funded wallet. A chosen address is sealed in this browser. This desk stores the ciphertext and does not keep the passphrase. No tKAS is sent to that address. No covenant is deployed.</p>" +
     '<label class="mint-line"><span>Note</span><textarea id="layer-note" class="layer-field" maxlength="8000" rows="3"></textarea></label>' +
     '<p id="layer-seal-fit" class="mint-cap-note">' + esc(sealFitText("")) + "</p>" +
     funded +
@@ -4950,7 +4950,7 @@ async function sealNote() {
   if (mine) {
     payload.plain = text;
     payload.token = state.id.token;
-    say(n <= 988 ? "Sealing this note into a Testnet-10 payload." : "This note is too large for a payload. Sealing it on this desk.");
+    say(n <= 988 ? "Sealing this note into a Testnet-14 payload." : "This note is too large for a payload. Sealing it on this desk.");
   } else {
     const pass = (document.getElementById("layer-seal-pass") || {}).value || "";
     if (!pass) {
@@ -5059,7 +5059,7 @@ function paintLayer() {
     '<button type="button" id="layer-open">Open</button> ' +
     '<button type="button" id="layer-bank">Bank</button>' +
     "<p><strong>What.</strong> Layer-Kaspa opens a .kas name from the KNS testnet index. Visitors can open a published page. Only the address that owns the name can change it.</p>" +
-    "<p><strong>How.</strong> Type a name. This page adds .kas. The name you picked shows in red under the box. Inscribe now sends the KNS testnet fee from the funded test wallet on this tab. Click that wallet when this tab has one. Five letters or more is 35 tKAS. A shorter name costs more. This address, or an address you type, uses the <a href=\"https://app.knsdomains.org\" target=\"_blank\" rel=\"noopener\">KNS app</a>. More than one name can be inscribed. The first one is the default. domain/address on the balance bar changes it. The testnet index is <a href=\"https://tn10.knsdomains.org\" target=\"_blank\" rel=\"noopener\">tn10.knsdomains.org</a>. Open the name here. If this address owns it, a window opens with the page options. Visitors get the page without those controls. No covenant is deployed.</p>" +
+    "<p><strong>How.</strong> Type a name. This page adds .kas. The name you picked shows in red under the box. Inscribe now is off: Testnet 14 has no KNS index yet. A .kas name on this square still opens here. This address, or an address you type, uses the <a href=\"https://app.knsdomains.org\" target=\"_blank\" rel=\"noopener\">KNS app</a>. More than one name can be inscribed. The first one is the default. domain/address on the balance bar changes it. The KNS testnet index is the TN10 index this desk does not use. Open the name here. If this address owns it, a window opens with the page options. Visitors get the page without those controls. No covenant is deployed.</p>" +
     "<p><strong>Why.</strong> So a name you already own on the Kaspa testnet index can have a page on this square. It is not Tor, and it does not hide the path. No covenant is deployed.</p>" +
     "<p><strong>Index.</strong> This square's index lists names this desk inscribed or verified. The KNS testnet index is still the network record. While that network index is quiet or has not listed the name, the recorded owner can open and edit the page. When it names another address, that address wins. No covenant is deployed.</p>" +
     layerIndexHtml() +
@@ -5229,7 +5229,7 @@ async function inscribeLayer() {
     timeout: 120000,
     body: JSON.stringify({
       address: state.id.address,
-      network: "testnet-10",
+      network: "testnet-14",
       token: state.id.token,
       name: layerVisit,
     }),
@@ -5487,7 +5487,7 @@ function paintVault() {
     '<div class="stall-head"><h2>Vault</h2>' + placeActs("") + "</div>" +
     "<p><strong>What.</strong> A note on this square ledger, with a rule for who may read it and when. The labels are a note, an NDA, an enterprise file, or other. Those names are for this classroom. A real NDA, a real enterprise secret, and an intelligence file do not belong here. This page shows the note only to the owner, and to a listed reader after the open time. The note sits in this square's book. It is not encrypted, so this desk can read it. It is not a worldwide vault.</p>" +
     "<p><strong>How.</strong> Write a title and a note. List the kaspatest addresses that may read it, one on each line. Leave that list empty and only this address can read it. An open time can wait. This page checks the list and the time. Mark the rule as this page, or mark it covenant-shaped. A covenant mark is a label. No covenant is deployed. Seal keeps the note and the rule. After that they stay.</p>" +
-    "<p><strong>Why.</strong> So a funded address can try a rule for a note on Testnet 10. The chain does not hold the note, and it does not enforce the rule.</p>" +
+    "<p><strong>Why.</strong> So a funded address can try a rule for a note on Testnet 14. The chain does not hold the note, and it does not enforce the rule.</p>" +
     "<p><strong>The three things.</strong> This Shorless vault holds notes. The Shorless DEX stores tKAS and K Dollar and quotes every swap. The bank locks already-held tKAS at the live quote. Highly theoretical. There is no real dollar.</p>" +
     '<p class="mint-cap-note">This wallet follows <a href="https://shorless.com/how-it-works/" target="_blank" rel="noopener">Shorless</a>: hash-based keys, never a seed on this page.</p>' +
     '<button type="button" id="vault-pool">Open the Shorless DEX</button>' +
@@ -6236,7 +6236,7 @@ async function buyPaper(rail) {
       txid = typed ? typed.value.trim() : paperTxid;
       if (!txid) {
         revealPaste("paper-txid");
-        say("Paste the Testnet 10 txid. Guest wallets pay from this browser.", true);
+        say("Paste the Testnet 14 txid. Guest wallets pay from this browser.", true);
         return;
       }
     }
@@ -6344,7 +6344,7 @@ async function transferPaper() {
   }
   const to = String(paperTo || "").trim();
   if (!to) {
-    say("Paste a Testnet-10 kaspatest address.", true);
+    say("Paste a Testnet-14 kaspatest address.", true);
     return;
   }
   spendBusy = true;
@@ -8264,7 +8264,7 @@ panel.addEventListener("click", (ev) => {
 
 requestAnimationFrame(step);
 paintChrome();
-say("1984. LUMBRIDGE. Testnet 10. The gate asks who pays.");
+say("1984. LUMBRIDGE. Testnet 14. The gate asks who pays.");
 window.addEventListener("pagehide", () => {
   if (state.id.kind !== "guest" || !state.id.token) return;
   const payload = JSON.stringify({ token: state.id.token, address: state.id.address, life: PAGE_LIFE });

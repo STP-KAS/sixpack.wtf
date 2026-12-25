@@ -5,20 +5,16 @@
 
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 
-const WASM =
-  process.env.KASPA_WASM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/nodejs/kaspa/kaspa.js`;
+// TN14 copy: the kaspa-wasm32-sdk v2.3.0-tn14.1 beside this folder. SDK 2.0.1 panics on "Testnet suffix 14".
+const TN14_SDK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
+const WASM = process.env.KASPA_WASM || TN14_SDK + "/nodejs/kaspa/kaspa.js";
 const WS_FROM =
-  process.env.KASPA_WS_FROM ||
-  `${homedir().replace(/\\/g, "/")}/grok-test-cascade-work/wasm-sdk/kaspa-wasm32-sdk/examples/nodejs/javascript/transactions/simple-transaction.js`;
+  process.env.KASPA_WS_FROM || TN14_SDK + "/examples/nodejs/javascript/transactions/simple-transaction.js";
 const LOCAL_RPC = process.env.FAUCET_RPC || "127.0.0.1:17210";
-const PUBLIC_WSS = [
-  "wss://electron-10.kaspa.stream/kaspa/testnet-10/wrpc/borsh",
-  "wss://vector-10.kaspa.green/kaspa/testnet-10/wrpc/borsh",
-  "wss://muon-10.kaspa.blue/kaspa/testnet-10/wrpc/borsh",
-];
+// TN14 copy: no public fallback. Only the local Desk TN14 node (LOCAL_RPC).
 
 /** Blocks behind the sink when the cursor is cold. About two seconds at ten blocks a second. */
 const TIP = 24;
@@ -33,7 +29,7 @@ const FOLLOW_MS = 40;
 /** A mempool hit is not settled. Repeat probes of the same id wait this long. */
 const MEMPOOL_HOLD_MS = 150;
 const mempoolAt = new Map();
-const NOT_YET = "That transaction is not on Testnet 10 yet.";
+const NOT_YET = "That transaction is not on Testnet 14 yet.";
 
 let kaspaPromise = null;
 let rpc = null;
@@ -140,7 +136,7 @@ async function openRpc(kaspa, net, url, ms) {
     await withTimeout(client.connect(), ms, NOT_YET);
     const info = await withTimeout(client.getServerInfo(), 8000, NOT_YET);
     const id = String(info.networkId || "");
-    if (!id.includes("testnet-10")) throw notYet();
+    if (!id.includes("testnet-14")) throw notYet();
     if (!info.isSynced) throw notYet();
     return client;
   } catch (err) {
@@ -152,25 +148,10 @@ async function openRpc(kaspa, net, url, ms) {
 async function connect() {
   if (rpc) return rpc;
   const kaspa = await sdk();
-  const net = new kaspa.NetworkId("testnet-10");
-  if (Date.now() > localDownUntil) {
-    try {
-      rpc = await openRpc(kaspa, net, LOCAL_RPC, 1500);
-      return rpc;
-    } catch {
-      localDownUntil = Date.now() + 3_000;
-    }
-  }
-  let last = notYet();
-  for (const url of PUBLIC_WSS) {
-    try {
-      rpc = await openRpc(kaspa, net, url, 6000);
-      return rpc;
-    } catch (err) {
-      last = err instanceof Error ? err : new Error(String(err));
-    }
-  }
-  throw last;
+  const net = new kaspa.NetworkId("testnet-14");
+  // TN14 copy: always the local Desk TN14 node, no public fallback.
+  rpc = await openRpc(kaspa, net, LOCAL_RPC, 1500);
+  return rpc;
 }
 
 async function dropClient() {
@@ -280,7 +261,7 @@ async function pullTip(retried) {
     resetWindow();
     refreshedAt = 0;
     if (!retried) return pullTip(true);
-    if (err instanceof Error && /not on Testnet 10 yet|not accepted yet/i.test(err.message)) throw err;
+    if (err instanceof Error && /not on Testnet 14 yet|not accepted yet/i.test(err.message)) throw err;
     throw notYet();
   }
 }
@@ -337,7 +318,7 @@ async function dropProbe() {
 async function probeClient() {
   if (probeRpc) return probeRpc;
   const kaspa = await sdk();
-  const net = new kaspa.NetworkId("testnet-10");
+  const net = new kaspa.NetworkId("testnet-14");
   probeRpc = await openRpc(kaspa, net, LOCAL_RPC, 1500);
   return probeRpc;
 }

@@ -1,29 +1,29 @@
 /**
  * What a payment actually is.
  * A purse or an older reserve tag stays on this square's ledger.
- * A funded test wallet locks tKAS in a SquarePeg script on Testnet 10.
+ * A funded test wallet locks tKAS in a SquarePeg script on Testnet 14.
  * K Dollar is the classroom invoice for that lock. Redeem returns the tKAS.
  * A pasted address still pays the reserve, because this tab cannot sign that script.
  */
 export const SETTLED_CHAIN = "Settled. Confirmations are ongoing.";
 export const SETTLED_LEDGER = "Settled on this ledger.";
 
-/** A tKAS send settles when Testnet 10 accepts it. A purse spend settles on this ledger. */
+/** A tKAS send settles when Testnet 14 accepts it. A purse spend settles on this ledger. */
 export function settleLine(hasTx) {
   return hasTx ? SETTLED_CHAIN : SETTLED_LEDGER;
 }
 
 export function payKind(place) {
   if (place === "covenant") {
-    return "This is a SquarePeg lock on Testnet 10. The script holds your tKAS. K Dollar is the classroom invoice. Redeem returns the tKAS.";
+    return "This is a SquarePeg lock on Testnet 14. The script holds your tKAS. K Dollar is the classroom invoice. Redeem returns the tKAS.";
   }
   if (place === "bank") {
     return "This tab's funded test wallet locks tKAS in a SquarePeg script. Redeem returns that lock. A pasted address still pays the reserve, because this tab cannot sign the script.";
   }
   if (place === "lock") {
-    return "This is a Testnet 10 payment. The tag after it is this square's own ledger.";
+    return "This is a Testnet 14 payment. The tag after it is this square's own ledger.";
   }
-  return "A purse spend stays on this square's ledger. A SquarePeg spend is a Testnet 10 lock, and that share of tKAS goes to the reserve.";
+  return "A purse spend stays on this square's ledger. A SquarePeg spend is a Testnet 14 lock, and that share of tKAS goes to the reserve.";
 }
 
 /** Banner for a shop purchase. Driving and a lap say what changed. Anything else says paid. */
@@ -127,9 +127,8 @@ export function txidFromWallet(raw) {
 
 const TX_ID = /[0-9a-fA-F]{64}/;
 
-/** The page for this Testnet 10 transaction. The transactions list is a different page. */
+/** TN14 has no public explorer yet. The slip keeps the txid and leaves this blank. */
 export function tn10TxUrl(raw) {
-  const hit = String(txidFromWallet(raw)).match(TX_ID);
-  if (!hit) return "";
-  return "https://tn10.kaspa.stream/transactions/" + hit[0].toLowerCase();
+  // TN14 copy: there is no TN14 explorer page yet, so the slip shows the txid without a TN10 link.
+  return "";
 }

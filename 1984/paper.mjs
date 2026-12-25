@@ -118,7 +118,7 @@ export function publicPaper(state) {
   const book = bookOf(state || {});
   return {
     ok: true,
-    network: "testnet-10",
+    network: "testnet-14",
     argent: {
       pin: ARGENT_PIN,
       app: ARGENT_APP,

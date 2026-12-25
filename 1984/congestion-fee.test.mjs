@@ -6,10 +6,13 @@ import {
   agreeNodes,
   feeWithinCap,
   mempoolFull,
-  quoteFromEstimate,
   replacementRefused,
   scriptUnitsForSigops,
   squarePlan,
+  waterBase,
+  waterCap,
+  waterPlan,
+  waterScriptPriority,
 } from "./congestion-fee.mjs";
 
 test("three signature operations cover the measured SquarePeg script", () => {
@@ -89,35 +92,37 @@ test("a full mempool is congestion, and the fee stops at 20 tKAS", () => {
   assert.equal(replacementRefused(new Error("script units exceeded")), false);
 });
 
-test("v2.3.0 omitted mempoolSize still flags congestion and escalates when getFeeEstimate rises", () => {
-  const calm = quoteFromEstimate({ normalBuckets: [{ feerate: 100 }], priorityBucket: { feerate: 100 } }, undefined);
-  assert.equal(calm.mempoolKnown, false);
-  assert.equal(calm.mempool, 0);
-  const calmAgreed = agreeNodes([calm], 100);
-  const calmPlan = squarePlan(calmAgreed, 0);
-  assert.equal(calmPlan.congested, false);
-  assert.equal(calmPlan.congestedBy, "none");
-  assert.equal(calmPlan.rate, 8700);
-
-  const burst = quoteFromEstimate(
-    { normalBuckets: [{ feerate: 168.96 }], priorityBucket: { feerate: 279.62 } },
-    undefined
-  );
-  assert.equal(burst.mempoolKnown, false);
-  assert.equal(burst.mempool, 0);
-  const burstAgreed = agreeNodes([burst], 100);
-  const burstPlan = squarePlan(burstAgreed, 0);
-  assert.equal(burstPlan.congested, true);
-  assert.equal(burstPlan.congestedBy, "fee_estimate");
-  assert.equal(burstPlan.rate, Math.ceil(168.96 * 87));
-
-  const prioOnly = quoteFromEstimate(
-    { normalBuckets: [{ feerate: 100 }], priorityBucket: { feerate: 200 } },
-    0
-  );
-  assert.equal(prioOnly.mempoolKnown, true);
-  const prioPlan = squarePlan(agreeNodes([prioOnly], 100), 0);
-  assert.equal(prioPlan.congested, true);
-  assert.equal(prioPlan.congestedBy, "fee_estimate");
-  assert.equal(prioPlan.rate, 8700);
+test("saturday water pays the capped live rate, not 87 times", () => {
+  const agreed = { normal: 100, priority: 400, mempool: 10, held: false, single: false };
+  const calm = waterPlan({ agreed, prev: null, two: agreed, bump: 0 });
+  assert.equal(waterBase(100), 200);
+  assert.equal(waterCap(100, 400), 400);
+  assert.equal(calm.rate, 200);
+  assert.equal(calm.climbing, false);
+  assert.notEqual(calm.rate, 8700);
+  const climbed = waterPlan({
+    agreed: { normal: 160, priority: 400, mempool: 12, held: false, single: false },
+    prev: { normal: 100, priority: 400, mempool: 10 },
+    two: agreed,
+    bump: 0,
+    base: 200,
+  });
+  assert.equal(climbed.climbing, true);
+  assert.equal(climbed.rate, 400);
+  const topped = waterPlan({ agreed, prev: null, two: agreed, bump: 9, base: 200 });
+  assert.equal(topped.steps, 4);
+  assert.ok(topped.rate <= topped.cap);
+  const one = waterPlan({
+    agreed: { normal: 100, priority: 100, mempool: 0, held: true, single: true },
+    prev: { normal: 50, priority: 50, mempool: 0 },
+    two: { normal: 100, priority: 300, mempool: 4 },
+    bump: 2,
+    base: 200,
+  });
+  assert.equal(one.single, true);
+  assert.equal(one.climbing, false);
+  assert.equal(one.steps, 0);
+  assert.equal(one.rate, 200);
+  assert.equal(waterScriptPriority(100), 320_000n);
+  assert.ok(757_700n + waterScriptPriority(100) >= 1_059_700n);
 });
