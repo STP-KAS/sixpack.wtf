@@ -191,3 +191,29 @@
 @media (prefers-reduced-motion: reduce) {
   .tn14-page * { scroll-behavior: auto; }
 }
+.stream-note {
+  border: 1px solid #c9a24a;
+  border-left: 4px solid #e0b84a;
+  background: #1d1a12;
+  color: #f3efe6;
+  padding: 0.7rem 0.9rem 0.75rem;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.stream-note p { margin: 0.2rem 0; }
+.stream-note strong { color: #ffe2a0; }
+.stream-note ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.45rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.2rem;
+}
+.stream-note a {
+  color: #9af7ea;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.stream-note a:focus-visible { outline: 2px solid #3ddec4; outline-offset: 2px; }

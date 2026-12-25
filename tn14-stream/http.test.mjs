@@ -186,6 +186,14 @@ test("the page, nav, and intro stay on Testnet-14 with no outside stream calls",
   assert.match(serve, /\/api\/tn14/);
   assert.match(serve, /handle1984Request/);
   const blob = [html, js, css].join("\n");
-  assert.doesNotMatch(blob, /api-tn10\.kaspa\.org|tn10\.kaspa\.stream|explorer-tn10|unpkg\.com|jsdelivr|googleapis/i);
+  // The top disclaimer links out to supertypo's explorers; links are fine, loading or calling them is not.
+  assert.doesNotMatch([js, css].join("\n"), /api-tn10\.kaspa\.org|tn10\.kaspa\.stream|explorer-tn10|unpkg\.com|jsdelivr|googleapis/i);
+  assert.doesNotMatch(html, /api-tn10\.kaspa\.org|explorer-tn10|unpkg\.com|jsdelivr|googleapis/i);
+  assert.doesNotMatch(html, /<(script|link|iframe|img)[^>]+kaspa\.stream/i);
+  assert.match(html, /<aside class="stream-note"/);
+  assert.ok(html.indexOf('<aside class="stream-note"') < html.indexOf("<h1>"), "disclaimer sits above the heading");
+  for (const href of ["https://kaspa.stream/", "https://tn10.kaspa.stream/", "https://tn14.kaspa.stream/"]) {
+    assert.ok(html.includes('href="' + href + '" target="_blank" rel="noopener noreferrer"'), href);
+  }
   assert.doesNotMatch(js.replace("http://www.w3.org/2000/svg", ""), /https?:\/\//i);
 });
