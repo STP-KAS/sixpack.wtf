@@ -310,15 +310,28 @@ body.intro-open { overflow: hidden; }
   padding: 14px 28px;
   cursor: pointer;
 }
-.disc-note p {
+.disc-note .disc-copy {
   margin: 8px 0 0;
-  font: 13px/1.4 Georgia, "Times New Roman", serif;
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  font: 13px/1.45 Georgia, "Times New Roman", serif;
   color: #111;
   background: #fff;
   border: 1px solid #111;
-  padding: 8px 10px;
+  padding: 10px 12px 4px;
   text-align: left;
 }
+.disc-note .disc-copy p {
+  margin: 0 0 0.85rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.disc-note .disc-copy p:last-child { margin-bottom: 0.35rem; }
+main.disc-page p { margin: 0 0 1.05rem; max-width: 38rem; }
 nav.tabs a.disc-tab { display: none; }
 .intro {
   position: fixed;
