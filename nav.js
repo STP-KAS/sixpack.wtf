@@ -56,7 +56,7 @@
   if (!document.getElementById("disc")) {
     const note = document.createElement("div");
     note.className = "disc-note";
-    note.innerHTML = '<button type="button" id="disc" aria-expanded="false" aria-controls="disc-line">Disclaimer</button><p id="disc-line" hidden>Programmable high frequency proof of work. Publicly available. Use at will. Monthly subscription cost, zero. Purchase license cost, zero. Other possible costs or charges: also zero.</p>';
+    note.innerHTML = '<button type="button" id="disc" aria-expanded="false" aria-controls="disc-line">Disclaimer</button><p id="disc-line" hidden>Programmable high frequency proof of work. Publicly available. Use at will. Monthly subscription cost, zero. Purchase license cost, zero. There is one cost. When you use Kaspa for your own benefit, each transaction pays a fee, and that fee is low. Running a node is not expensive. The rails are there. The cost depends on what you do on Kaspa. The question is whether this is less expensive, and more secure, than what you use now. Why use Kaspa, instead of what you use or what you are looking at, to make a business, a branch, an industry, or a company more cost-effective, more secure, and more transparent?</p>';
     document.body.appendChild(note);
     const btn = document.getElementById("disc");
     const line = document.getElementById("disc-line");
