@@ -36,7 +36,8 @@ test("the rails note is short and points at the public note", () => {
   assert.equal(RAILS_NOTE.title, "What each rail is");
   assert.equal(RAILS_NOTE.lines.length, 7);
   assert.match(RAILS_NOTE.lines[0], /tKAS/);
-  assert.match(RAILS_NOTE.lines[0], /miner fee is always KAS/);
+  assert.match(RAILS_NOTE.lines[0], /miner fee is always tKAS/);
+  assert.match(RAILS_NOTE.lines[0], /Testnet-14/);
   assert.match(RAILS_NOTE.lines[0], /do not mint K Dollar/);
   assert.match(RAILS_NOTE.lines[1], /K Dollar/);
   assert.match(RAILS_NOTE.lines[1], /not a stablecoin/);

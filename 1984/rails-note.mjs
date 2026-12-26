@@ -24,7 +24,7 @@ export function payRail(selected) {
 export const RAILS_NOTE = Object.freeze({
   title: "What each rail is",
   lines: Object.freeze([
-    "tKAS is Testnet-10 KAS, the coin that moves. The miner fee is always KAS. Take it to the bank. Miners are paid tKAS. They do not mint K Dollar into a pool.",
+    "tKAS is Testnet-14 KAS, the coin that moves. The miner fee is always tKAS. Take it to the bank. Miners are paid tKAS. They do not mint K Dollar into a pool.",
     "K Dollar is a classroom invoice unit on this square. It follows the kas-vault-lab vault and peg study: lock already-held tKAS at a quote, then invoice in that unit. It is not a stablecoin, not Kaspa Dollar the product, and not USDT as gas.",
     "POCencept, KUSDT, and OLAF are off this classroom. Their old balances stay in the book. The public rails are tKAS and K Dollar.",
     "A vault mint locks tKAS someone already holds. Mint K Dollar in the mint building is that lock on this square, at the live quote. KVOT is a price vote in coinbase extra, not a mint of dollars. Electricity is not a redeemable reserve.",

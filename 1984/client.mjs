@@ -16,9 +16,9 @@ import {
 } from "./money.mjs?v=3";
 import { pageFeeRate, PAGE_PRIORITY_SOMPI } from "../faucet/fee-rate.mjs";
 import { buyAskLine, lockSigner, payKind, redeemAskLine, settleLine, shopBanner, swapAskLine, tn10TxUrl, txidFromWallet } from "./kas-spend.mjs?v=7";
-import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=20";
+import { RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, shortRail, swapNeed } from "./rails-note.mjs?v=21";
 import { SHORLESS_NOTE, shorlessGateHtml, shorlessPay } from "./shorless-note.mjs?v=3";
-import { AMM_PAIR, describeSwap, shorlessQuoteForConvert, sideOf, sideName } from "./dex-pool.mjs?v=4";
+import { AMM_PAIR, describeSwap, shorlessQuoteForConvert, sideOf, sideName } from "./dex-pool.mjs?v=5";
 import { OLAF_NOTE, OLAF_PAY_LINE } from "./olaf-note.mjs?v=5";
 import {
   createDepositNote,
@@ -2614,7 +2614,7 @@ function paintShop(shopId) {
     rows + txid +
     "<p class=\"fine\">" + esc(payKind("shop")) + "</p>" +
     "<p class=\"fine\">" + esc(SWAP_PAY) + " No tKAS, go to the bank. No POCencept, or no KUSDT, go to the bank and swap.</p>" +
-    "<p class=\"fine\">One rail for this buy. A buy asks on this page, then OK. The wallet opens only when you swap tKAS at the bank. The miner fee on that swap is 87 times the standard Testnet 14 rate, and it is extra KAS.</p></div>";
+    "<p class=\"fine\">One rail for this buy. A buy asks on this page, then OK. The wallet opens only when you swap tKAS at the bank. The miner fee on that swap is 87 times the standard Testnet 14 rate, and it is extra tKAS.</p></div>";
   document.getElementById("stall-close").onclick = () => closeCounter();
   wirePlaceExit();
   const pasted = document.getElementById("txid");
@@ -2906,7 +2906,7 @@ function clerkFigure(id) {
 
 function bankFine() {
   const quote = state.oracle ? "Live KAS $" + Number(state.oracle).toFixed(4) + "." : "Live quote unavailable.";
-  return '<p class="fine">' + esc(quote) + " Reserve " + esc(state.reserve) + ". Miner fee is extra KAS. " + esc(payingLine()) + "</p>";
+  return '<p class="fine">' + esc(quote) + " Reserve " + esc(state.reserve) + ". Miner fee is extra tKAS. " + esc(payingLine()) + "</p>";
 }
 
 function statusLine() {
@@ -3015,7 +3015,7 @@ function paintBank() {
       "<p>The purse is practice coins. Shops spend the purse first. The purse does not come back as tKAS.</p>" +
       "<p>The public swap is tKAS against K Dollar. Old POCencept and KUSDT piles stay in this book. They are off the bank hall.</p>" +
       "<p>K Dollar has no freeze switch on this classroom. Redeem of tKAS already locked still pays.</p>" +
-      "<p>The miner fee is always KAS. On a tKAS send it is extra. It is 87 times the standard Testnet 14 rate. The price is not reduced to pay the miner. A redeem does not take the fee out of the lock.</p>" +
+      "<p>The miner fee is always tKAS. On a tKAS send it is extra. It is 87 times the standard Testnet 14 rate. The price is not reduced to pay the miner. A redeem does not take the fee out of the lock.</p>" +
       "<p>A tKAS payment smaller than the quote does not buy the item and does not mint a tag.</p>" +
       "<p>Sending the same accepted txid again, for the same address and the same purchase, returns the receipt already written. A different item or a different address with that txid is refused.</p>" +
       "<p>A lock writes the tag at the quote in that moment and has to increase the amount. Redeem returns the tKAS that was locked. A later quote does not reprice it. A negative threshold counts as zero. POCencept and KUSDT keep different extension commitments, so they do not mix. A freeze changes the KUSDT commitment. A funded test wallet on this tab locks tKAS in a SquarePeg covenant. The script returns that tKAS on redeem. A shop spend sends that share to the reserve. An exchange flips the rail and keeps the sompi. A pasted address still sends tKAS to the reserve, because this tab cannot sign that covenant. Practice coins stay on this square. KCC-20 is Final. The POCencept and KUSDT covenants are separate from this SquarePeg lock.</p>" +
@@ -3938,7 +3938,7 @@ function paintGuide() {
     "<li>Need coins: Use a funded test address on the welcome gate. The list of those addresses is on 1984 raw idea. The faucet is closed. Mine your own tKAS. The practice purse is in the books desk at the bank. That purse is play money.</li>" +
     "<li class=\"only-desk\">On a computer, hold the left mouse button and move to look all the way around. Click the ground to point where you walk, or use the keyboard. Stand next to a building and click it to walk in. The bank opens as a swap. In the cafe, take a seat and the menu blinks, or order at the blinking counter. The mint opens as soon as you walk in. The market opens at the counter. Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Once it is yours, Launch into space is the gold button. The showroom still opens when you click Pike or the sign. W A S D move the way you look. The arrow keys do too. G gets in or out. Get out is the gold button. Esc closes the card, then leaves the room. Square leaves too. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema.</li>" +
     "<li class=\"only-phone\">On a phone, drag a finger to look. Tap the ground to walk or drive. Tap a building you are next to and you walk in. Sit in the cafe, then the menu or the card. The mint and the bank open as soon as you walk in. Square leaves the room. Exit to the square is on the shop, the bank, Hunt Hall, and the cinema. Buy a roadster. See what happens. That gold button is on the square, and the parking lot sells it. Once it is yours, Launch into space is the gold button. Get out walks. Use a funded test address. This money is tKAS. With tKAS you can go to the bank.</li>" +
-    "<li>To pay for something, swap tKAS for K Dollar at the bank, or mint K Dollar in the mint building. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS. A shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 14 rate, and it is extra KAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
+    "<li>To pay for something, swap tKAS for K Dollar at the bank, or mint K Dollar in the mint building. No tKAS, go to the bank. No K Dollar, go to the mint or the bank and lock already-held tKAS. A shop buy asks on this page: you want this for that price, then OK. Close puts that ask away. The miner fee on a tKAS swap is 87 times the standard Testnet 14 rate, and it is extra tKAS. When a payment settles, it goes through. On a tKAS send, confirmations are still ongoing. The steps and the transaction stay on the page. Close that card when you are done. Open the transaction, or start a new purchase on the card that stays open. Log out returns you to the welcome gate.</li>" +
     "<li>Venn's bank opens as a swap. You pay one asset and you receive another. tKAS is the coin. K Dollar is the classroom invoice. The bank locks already-held tKAS in a SquarePeg covenant and invoices K Dollar at the live quote. Redeem returns that lock. A later quote does not reprice it. This is not Kaspa Dollar the product and not a stablecoin. The Result line says whether a swap landed. While the wallet is opening for a tKAS swap, the steps stay on the card. What are the rails? opens the same note. Rails is the short page.</li>" +
     "<li>Buy a roadster. See what happens. The gold button on the square buys it, and the parking lot sells it. Click the car or the sign on the lot. Once it is yours, you are in the car and Launch into space is the large gold button. Get out is the other gold button. Thrusters show while it moves. Inside a shop you are on foot. In the cafe, take a seat and the menu blinks, or order at the counter. The mint opens when you walk in. Launch, while you are in the car and outside, plays two short films beside the rocket first, with the sound on, for context. The left film plays, then the right film. A bar fills across both films, so the launch is on its way. The launch starts when the second film ends. When both films are done, those screens go. The stack stands on the launch mount. The tower stands beside it. The ship lifts off the mount when the count reaches zero. Communications play on the launch, then stay quiet. They stay off in space. The ship and the booster separate in a short shot. After the booster is gone, the ship coasts, then the roadster leaves. The coast and the release stay quiet. A bar fills until the car leaves the ship. End the flight shows then. Simulation theory is the click after you end it. That button warns that it brings you back to the simulation on Earth. From there you can pay for the Moon, Mars, Jupiter, Saturn, or go into the abyss, with tKAS, POCencept stable, KUSDT stable, or OLAF. Go into the abyss: the roadster leaves Earth, flies through the Milky Way, and keeps going past it. The old roadster is already out there. The way there is ten seconds. The Moon, Mars, Jupiter, and Saturn fill the window the way the Earth does. Once you arrive, the same rails can send you to another world, or into the abyss. The card lines are the flight. On that hop the end popup waits ten seconds.</li>" +
     "<li>The Moon map is NASA. Mars and Jupiter are <a href=\"https://www.solarsystemscope.com/textures\" target=\"_blank\" rel=\"noopener\">Solar System Scope</a>, CC BY 4.0. The Earth limb plays the Earth film. One play is one full turn, west to east. The Earth is already turning on the pad, before liftoff, and the turn is slow. The Saturn cruise plays the Saturn film.</li>" +
@@ -4437,7 +4437,7 @@ async function lock(rail) {
         const named = walletWord(plan);
         steps = ["Checking the amount", "Opening " + named, "Approve the send in " + named, "Waiting for Testnet 14 to settle", buying ? "Sealing the note" : "Adding the tag"];
         showSteps(steps, 2, "Approve the send in " + named + ".");
-        swapNote("Approve " + shown + " in " + named + ". The miner fee is 87 times the standard rate, and it is extra KAS.", "wait");
+        swapNote("Approve " + shown + " in " + named + ". The miner fee is 87 times the standard rate, and it is extra tKAS.", "wait");
         rememberWalletKind(plan);
         txid = await sendFromWallet(plan, sompi);
         showSteps(steps, 3, "Waiting for Testnet 14 to settle.");

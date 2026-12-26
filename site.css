@@ -331,6 +331,17 @@ body.intro-open { overflow: hidden; }
   text-align: left;
 }
 .disc-note .disc-copy p:last-child { margin-bottom: 0.35rem; }
+.disc-note-2 {
+  top: auto;
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.disc-note-2 .disc-copy { margin: 0 0 8px; }
 main.disc-page p { margin: 0 0 1.05rem; max-width: 38rem; }
 nav.tabs a.disc-tab { display: none; }
 .intro {
@@ -391,6 +402,7 @@ nav.tabs a.disc-tab { display: none; }
 }
 @media (max-width: 700px) {
   .disc-note { display: none; }
+  .disc-note.disc-note-2 { display: flex; }
   nav.tabs a.disc-tab { display: inline-block; }
   .intro {
     align-items: flex-start;

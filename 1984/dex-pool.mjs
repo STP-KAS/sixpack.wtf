@@ -19,7 +19,7 @@ export const AMM_PAIR = "kas-poc";
 export const MAX_PAIRS = 8;
 
 export const CHAIN_FEE_NOTE =
-  "Miner fee is extra tKAS at 87 times the Testnet-10 rate when this tab sends tKAS. Stored tKAS, classroom K Dollar, and classroom euro have no chain fee.";
+  "Miner fee is extra tKAS at 87 times the Testnet-14 rate when this tab sends tKAS. Stored tKAS, classroom K Dollar, and classroom euro have no chain fee.";
 
 export function sideOf(id) {
   const s = String(id || "").toLowerCase().trim();

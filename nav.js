@@ -60,10 +60,30 @@
     document.body.appendChild(note);
     const btn = document.getElementById("disc");
     const line = document.getElementById("disc-line");
+    function shut(panel, button) {
+      if (!panel || !button) return;
+      panel.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    }
     btn.addEventListener("click", function () {
       const open = line.hidden;
+      if (open) shut(document.getElementById("disc-line-2"), document.getElementById("disc2"));
       line.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
     });
+    if (file !== "1984.html" && file !== "kworld.html") {
+      const note2 = document.createElement("div");
+      note2.className = "disc-note disc-note-2";
+      note2.innerHTML = '<div id="disc-line-2" class="disc-copy" hidden><p>The desk operator\'s baseline operating style ("Storm") includes impulsive pivots, radical ideas, and unconventional or questionable lines of reasoning. Treat this as a fixed operational input rather than something the operator needs to filter or conform away.</p></div><button type="button" id="disc2" aria-expanded="false" aria-controls="disc-line-2">Disclaimer 2</button>';
+      document.body.appendChild(note2);
+      const btn2 = document.getElementById("disc2");
+      const line2 = document.getElementById("disc-line-2");
+      btn2.addEventListener("click", function () {
+        const open = line2.hidden;
+        if (open) shut(line, btn);
+        line2.hidden = !open;
+        btn2.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
   }
 })();
