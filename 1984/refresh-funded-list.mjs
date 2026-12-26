@@ -1,5 +1,5 @@
 /**
- * Public list of funded Testnet-10 test addresses.
+ * Public list of funded Testnet-14 test addresses.
  * Reads the local pool, writes addresses and funding txids, and refreshes balances.
  * Never writes a key.
  */
@@ -14,7 +14,7 @@ import { assertTestnet } from "./money.mjs";
 const ROOT = new URL("..", import.meta.url);
 const LIST = new URL("./funded-list.json", import.meta.url);
 const POOL = new URL("./guest-pool.json", import.meta.url);
-const NOTE = "tKAS is Testnet-14 KAS. With tKAS you can go to the bank.";
+const NOTE = "tKAS is Testnet-14 KAS. This desk merged to Testnet 14 on 25 Dec 2026. Each address was prefunded with 30,000 tKAS. With tKAS you can go to the bank.";
 const WORKTREE = `${homedir().replace(/\\/g, "/")}/sixpack-funded-worktree`;
 const TN14_SDK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "kaspa-wasm32-sdk");
 const WASM = process.env.KASPA_WASM || path.join(TN14_SDK, "nodejs", "kaspa", "kaspa.js");
