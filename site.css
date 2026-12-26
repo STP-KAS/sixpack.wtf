@@ -472,3 +472,10 @@ nav.tabs a.disc-tab { display: none; }
   .random-tile img { height: 7.2rem; }
 }
 
+.site-foot {
+  margin: 2.5rem 0 0;
+  padding: 1rem 1rem 5.5rem;
+  text-align: right;
+  font: 15px/1.45 Georgia, "Times New Roman", serif;
+}
+.site-foot a { margin-left: 1.1rem; color: #111; }

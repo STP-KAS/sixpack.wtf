@@ -50,7 +50,7 @@
   }
   if (root) {
     if (file === "help.html") load(root + "sources.js?v=43");
-    if (file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html" && file !== "tn14-stream.html") load(root + "intro.js?v=21");
+    if (file !== "random.html" && file !== "grok.html" && file !== "aigen.html" && file !== "1984.html" && file !== "kworld.html" && file !== "revisited.html" && file !== "play.html" && file !== "tn14-stream.html") load(root + "intro.js?v=22");
   }
 
   if (!document.getElementById("disc")) {
@@ -85,5 +85,11 @@
         btn2.setAttribute("aria-expanded", open ? "true" : "false");
       });
     }
+  }
+  if (file !== "1984.html" && file !== "kworld.html" && file !== "grok.html" && !document.querySelector(".site-foot")) {
+    const foot = document.createElement("footer");
+    foot.className = "site-foot";
+    foot.innerHTML = '<a href="https://github.com/STP-KAS">GitHub · STP-KAS</a><a href="https://x.com/StppStp">X · @StppStp</a>';
+    document.body.appendChild(foot);
   }
 })();
