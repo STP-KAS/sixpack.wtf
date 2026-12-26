@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { RAIL_DIFF, RAIL_NAMES, RAILS_NOTE, SWAP_PAY, payRail, railBarHtml, railLegendHtml, railStripHtml, shortRail, swapNeed } from "./rails-note.mjs";
 
-test("every buy can pick tKAS or K Dollar", () => {
+test("every buy can pick tKAS or KSD", () => {
   assert.equal(payRail("kas"), "kas");
-  assert.equal(payRail("kusdt"), "kusdt");
+  assert.equal(payRail("kusdt"), "poc");
   assert.equal(payRail("poc"), "poc");
   assert.equal(payRail("kdollar"), "poc");
-  assert.equal(payRail("olaf"), "olaf");
+  assert.equal(payRail("olaf"), "poc");
   assert.equal(payRail("nope"), "poc");
   assert.equal(payRail(undefined), "poc");
   const bar = railBarHtml("kas");
@@ -19,17 +19,17 @@ test("every buy can pick tKAS or K Dollar", () => {
   assert.match(bar, /class="rail-legend"/);
   assert.match(bar, /data-rail="kas" class="on"/);
   assert.match(bar, /<strong>tKAS<\/strong> the coin/);
-  assert.match(bar, /<strong>K Dollar<\/strong> classroom invoice, not a stablecoin/);
+  assert.match(bar, /<strong>KSD<\/strong> Kaspa dollar/);
   const legend = railLegendHtml();
   assert.equal(RAIL_DIFF.length, 2);
   assert.doesNotMatch(legend, /class="on"/);
   const strip = railStripHtml();
   assert.match(strip, /class="bal-extra rail-strip"/);
   assert.match(strip, /data-rails/);
-  assert.match(strip, /tKAS the coin · K Dollar classroom invoice, not a stablecoin/);
+  assert.match(strip, /tKAS the coin · KSD Kaspa dollar/);
   assert.equal(RAIL_NAMES.kas, "tKAS");
-  assert.equal(RAIL_NAMES.poc, "K Dollar");
-  assert.equal(RAIL_NAMES.kdollar, "K Dollar");
+  assert.equal(RAIL_NAMES.poc, "KSD");
+  assert.equal(RAIL_NAMES.kdollar, "KSD");
 });
 
 test("the rails note is short and points at the public note", () => {
@@ -38,13 +38,14 @@ test("the rails note is short and points at the public note", () => {
   assert.match(RAILS_NOTE.lines[0], /tKAS/);
   assert.match(RAILS_NOTE.lines[0], /miner fee is always tKAS/);
   assert.match(RAILS_NOTE.lines[0], /Testnet-14/);
-  assert.match(RAILS_NOTE.lines[0], /do not mint K Dollar/);
-  assert.match(RAILS_NOTE.lines[1], /K Dollar/);
+  assert.match(RAILS_NOTE.lines[0], /do not mint KSD/);
+  assert.match(RAILS_NOTE.lines[1], /KSD/);
   assert.match(RAILS_NOTE.lines[1], /not a stablecoin/);
   assert.match(RAILS_NOTE.lines[1], /kas-vault-lab/);
-  assert.match(RAILS_NOTE.lines[2], /POCencept, KUSDT, and OLAF are off this classroom/);
+  assert.match(RAILS_NOTE.lines[2], /The swap is tKAS and KSD/);
+  assert.doesNotMatch(RAILS_NOTE.lines[2], /POCencept|KUSDT|OLAF/);
   assert.match(RAILS_NOTE.lines[3], /KVOT/);
-  assert.match(RAILS_NOTE.lines[3], /Mint K Dollar/);
+  assert.match(RAILS_NOTE.lines[3], /Mint KSD/);
   assert.match(RAILS_NOTE.lines[4], /No perpetuals/);
   assert.match(RAILS_NOTE.lines[4], /TESLA/);
   assert.match(RAILS_NOTE.lines[5], /not company shares/);
@@ -55,27 +56,27 @@ test("the rails note is short and points at the public note", () => {
   assert.ok(hrefs.includes("https://sixpack.wtf/rails-why.html"));
   assert.ok(hrefs.includes("https://github.com/STP-KAS/kas-vault-lab"));
   assert.ok(hrefs.includes("https://shorless.com/how-it-works/"));
-  assert.match(RAILS_NOTE.lines[6], /swap tKAS for K Dollar at the bank/);
+  assert.match(RAILS_NOTE.lines[6], /swap tKAS for KSD at the bank/);
   assert.match(RAILS_NOTE.lines[6], /then spend it at a counter/);
   assert.match(RAILS_NOTE.lines[6], /No tKAS, go to the bank/);
   assert.match(RAILS_NOTE.lines[6], /go to the mint or the bank/);
 });
 
-test("an empty K Dollar balance says to swap tKAS at the bank", () => {
+test("an empty KSD balance says to swap tKAS at the bank", () => {
   const both = swapNeed({ kas: 100n, poc: 0n, kusdt: 0n });
   assert.match(both, new RegExp(SWAP_PAY));
-  assert.match(both, /No K Dollar\. Go to the bank and swap\./);
+  assert.match(both, /No KSD\. Go to the bank and swap\./);
   assert.doesNotMatch(both, /No tKAS/);
   const broke = swapNeed({ kas: 0n, poc: 0n, kusdt: 5n });
   assert.match(broke, /No tKAS\. Go to the bank\./);
-  assert.match(broke, /No K Dollar\. Go to the bank and swap\./);
+  assert.match(broke, /No KSD\. Go to the bank and swap\./);
   assert.equal(swapNeed({ kas: 0n, poc: 1n, kusdt: 1n }), "");
   assert.equal(swapNeed({ kas: null, poc: 0n, kusdt: 1n }).includes("No tKAS"), false);
   assert.equal(shortRail("kas", 0n), "No tKAS. Go to the bank.");
   assert.equal(shortRail("kas", 10n), "Not enough tKAS. Go to the bank.");
-  assert.equal(shortRail("poc", 0n), "No K Dollar. Go to the bank and swap.");
-  assert.equal(shortRail("kdollar", 4n), "Not enough K Dollar. Go to the bank and swap.");
-  assert.equal(shortRail("kusdt", 4n), "Not enough KUSDT. Go to the bank and swap.");
-  assert.equal(shortRail("olaf", 0n), "No OLAF. Shield tKAS at the bank. The note stays in this browser.");
-  assert.equal(shortRail("olaf", 4n), "Not enough OLAF. Shield more tKAS at the bank, or take a private send.");
+  assert.equal(shortRail("poc", 0n), "No KSD. Go to the bank and swap.");
+  assert.equal(shortRail("kdollar", 4n), "Not enough KSD. Go to the bank and swap.");
+  assert.equal(shortRail("kusdt", 4n), "Not enough KSD. Go to the bank and swap.");
+  assert.equal(shortRail("olaf", 0n), "No KSD. Go to the bank and swap.");
+  assert.equal(shortRail("olaf", 4n), "Not enough KSD. Go to the bank and swap.");
 });
