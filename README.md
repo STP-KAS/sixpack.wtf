@@ -4,6 +4,8 @@
 
 # sixpack.wtf
 
+> **Standing Rules:** [STP-KAS/tn-master/docs/STANDING-RULES.md](https://github.com/STP-KAS/tn-master/blob/main/docs/STANDING-RULES.md)
+
 Public: **https://sixpack.wtf**
 
 Landing video popup on every tab. Tabs: **Home · Rails · Farce · Eulogy · Random · SI helpdesk · Help**. Kaspa Explained is the high-value source ([parker2017code/kaspa-explained](https://github.com/parker2017code/kaspa-explained)). Same interesting-links list on every tab except the chat desk. No wallet login.
