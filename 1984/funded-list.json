@@ -1,6 +1,6 @@
 {
   "network": "testnet-14",
-  "updated": "2026-12-26T21:25:43.510Z",
+  "updated": "2026-12-27T05:00:02.067Z",
   "count": 150,
   "note": "tKAS is Testnet-14 KAS. This desk merged to Testnet 14 on 25 Dec 2026. Each address was prefunded with 30,000 tKAS. With tKAS you can go to the bank.",
   "rows": [
@@ -608,7 +608,7 @@
       "address": "kaspatest:qrkp67ad6y79uu9t8p0gkayhqy84vaf4596w2k2wea53vzyk7n3ukezlk0eug",
       "txid": "1afc3ec8a8211ec3911867eddfeafa044d689df928723e620ce641e61a843b6f,22cec855a2bd2c6d880c4a2b886ed2c0c33a2206adca49febb03f01ad7b0a947,6c26267e886da04d7c093ac2d457e72411d6d33cc74cba84703916133f95b4d2,eee8bd63d16e2849e52c3d6664b5fbdd397d911e69aa0b503b72e9ad167a5559",
       "sompi": "3000000000000",
-      "balanceSompi": "3000000000000"
+      "balanceSompi": "2998878000000"
     },
     {
       "address": "kaspatest:qrlwkwnnadp2v0zlrth83nqg4wy7e560fdze287ckxw396j5unmdzkp40ar70",
