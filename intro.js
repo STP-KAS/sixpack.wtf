@@ -22,13 +22,13 @@
     overlay.setAttribute("aria-labelledby", "intro-title");
     overlay.innerHTML =
       '<div class="intro-card">' +
-      '<p id="intro-title" class="intro-title">Kaspa already had its north star. Kaspa Dollar is a draft. The draft is Kaspa\'s holy grail, a decentralized stablecoin on proof of work. No freeze.</p>' +
+      '<p id="intro-title" class="intro-title">Kaspa already had its north star. Kaspa Dollar is a draft. The draft is Kaspa\'s holy grail, a decentralized stable on proof of work. No freeze.</p>' +
       '<video class="intro-video" controls playsinline webkit-playsinline preload="none"></video>' +
       '<div class="intro-copy">' +
       "<p>-Bitcoin started as proof of work: scarce money, and ownership that does not depend on who already holds the coins.</p>" +
       "<p>-Proof of stake replaced that work with capital. That is a different system.</p>" +
       "<p>-Kaspa kept Bitcoin’s proof of work and made it programmable high-frequency proof of work.</p>" +
-      "<p>Michael Sutton said that. It is not from this desk. <a href=\"https://x.com/michaelsuttonil/status/2108234606738604166\">https://x.com/michaelsuttonil/status/2108234606738604166</a></p>" +
+      "<p>Michael Sutton said programmable high-frequency proof of work. Only that phrase is his. It is not from this desk. <a href=\"https://x.com/michaelsuttonil/status/2108234606738604166\">https://x.com/michaelsuttonil/status/2108234606738604166</a></p>" +
       "</div>" +
       '<button type="button" class="intro-proceed">Proceed</button>' +
       "</div>";
