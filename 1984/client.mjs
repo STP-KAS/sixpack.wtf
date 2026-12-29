@@ -33,7 +33,7 @@ import { REELS, REEL_CAPTION, reelShuffle, reelStep } from "./reels.mjs?v=11";
 import { ABYSS_HANG, DRIVE_MS, ENTRY_HINT, FLIGHT_CLIMB, FLIGHT_LIFTOFF, FLIGHT_NOTE, FLIGHT_RELEASE, PAD_LEFT, PAD_LEFT_SECONDS, PAD_RIGHT, PAD_RIGHT_SECONDS, WALK_MS, countdownMs, cruiseLine, cruiseOfferEnd, cruiseProgress, earthJoke, escapeRoom, filmLaunchFill, flightBeat, flightClock, flightLine, flightOfferEnd, flightProgress, flightVoice, mountWorld, roomUse, seat, spaceJoke } from "./view3d.mjs?v=88";
 import { HUNTS, LOT_LINE, ROADSTER_PARK, SHOPS, counterFace, destinationFor, driveTile, findPath, huntById, nearShop, shopVisit, standTile, tripBySku, walkable, world } from "./world.mjs?v=10";
 import { PAPERS, PAPER_NOTE } from "./paper.mjs?v=3";
-const TUNNEL = "https://consultation-focus-hollow-issn.trycloudflare.com";
+const TUNNEL = "https://labels-syndrome-sources-intervals.trycloudflare.com";
 const PAGE_LIFE = String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 const map = world();
 const view = document.getElementById("view");
@@ -438,7 +438,7 @@ function ledgerHeaders(extra) {
   return Object.assign({ accept: "application/json", "Bypass-Tunnel-Reminder": "true" }, extra || {});
 }
 
-async function api(path, options) {
+async function apiAt(path, options) {
   let last = "The village ledger is offline. Walking still works.";
   for (const base of bases()) {
     try {
@@ -452,12 +452,17 @@ async function api(path, options) {
       if (!text || text[0] === "<" || res.status === 404 || res.status === 405) continue;
       const body = JSON.parse(text);
       body.status = res.status;
-      return body;
+      return { base, body };
     } catch (err) {
       last = err.message || last;
     }
   }
-  return { ok: false, error: last };
+  return { base: "", body: { ok: false, error: last } };
+}
+
+async function api(path, options) {
+  const hit = await apiAt(path, options);
+  return hit.body;
 }
 
 function short(address) {
@@ -3465,10 +3470,15 @@ async function promiseHunt(id) {
   }
 }
 
+let streamPlayBase = "";
+
+/** The play link has to hit the desk that minted the ticket. A stale tunnel drops the picture. */
 function streamSrc(src) {
   const text = String(src || "");
   if (!text) return "";
   if (/^https?:\/\//i.test(text)) return text;
+  const picked = String(streamPlayBase || "").replace(/\/$/, "");
+  if (picked && (location.protocol !== "https:" || picked.startsWith("https://"))) return picked + text;
   if (location.protocol === "https:" && window.TOWN_API) return String(window.TOWN_API).replace(/\/$/, "") + text;
   return text;
 }
@@ -3709,7 +3719,8 @@ function holdStreamFrame(video) {
 
 async function startStreamPlay(row) {
   const address = state.id && state.id.address ? "&address=" + encodeURIComponent(state.id.address) : "";
-  const body = await api("/api/1984/stream/open?id=" + encodeURIComponent(row.id) + address);
+  const hit = await apiAt("/api/1984/stream/open?id=" + encodeURIComponent(row.id) + address);
+  const body = hit.body;
   if (state.mode !== "sistream" || state.streamPick !== row.id) return;
   const video = document.getElementById("si-video");
   if (!body || !body.ok || !body.src) {
@@ -3717,6 +3728,7 @@ async function startStreamPlay(row) {
     return;
   }
   if (!video) return;
+  streamPlayBase = hit.base || "";
   video.hidden = false;
   video.preload = "auto";
   const src = streamSrc(body.src);
