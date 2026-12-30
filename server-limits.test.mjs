@@ -103,6 +103,39 @@ test("minimum gap between requests is enforced per client", () => {
   assert.equal(lim.check(CLIENT_A, { method: "GET", pathname: "/api/1984" }).ok, true);
 });
 
+test("SI stream pictures are not counted, and the shelf skips only the gap", () => {
+  let t = 2_000_000;
+  const media = createLimiter({ minIntervalMs: 200, ratePerMin: 3, writePerMin: 60, helpdeskPerMin: 20, windowMs: 60000 }, () => t);
+  assert.equal(media.check(CLIENT_A, { method: "GET", pathname: "/api/1984" }).ok, true);
+  for (let i = 0; i < 10; i++) {
+    t += 5;
+    assert.equal(media.check(CLIENT_A, { method: "GET", pathname: "/api/1984/stream/file/abc" }).ok, true);
+    assert.equal(media.check(CLIENT_A, { method: "HEAD", pathname: "/api/1984/stream/file/abc" }).ok, true);
+  }
+  t += 200;
+  assert.equal(media.check(CLIENT_A, { method: "GET", pathname: "/api/1984" }).ok, true);
+
+  t = 3_000_000;
+  const shelf = createLimiter({ minIntervalMs: 200, ratePerMin: 3, writePerMin: 60, helpdeskPerMin: 20, windowMs: 60000 }, () => t);
+  assert.equal(shelf.check(CLIENT_A, { method: "GET", pathname: "/api/1984/stream" }).ok, true);
+  t += 10;
+  assert.equal(shelf.check(CLIENT_A, { method: "GET", pathname: "/api/1984/stream/quote" }).ok, true);
+  t += 10;
+  assert.equal(shelf.check(CLIENT_A, { method: "GET", pathname: "/api/1984/stream/open" }).ok, true);
+  t += 10;
+  const blocked = shelf.check(CLIENT_A, { method: "GET", pathname: "/api/1984" });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "interval");
+  t += 200;
+  const over = shelf.check(CLIENT_A, { method: "GET", pathname: "/api/1984/stream" });
+  assert.equal(over.ok, false);
+  assert.equal(over.reason, "rate");
+  t += 200;
+  const buy = shelf.check(CLIENT_A, { method: "POST", pathname: "/api/1984/stream/buy" });
+  assert.equal(buy.ok, false);
+  assert.equal(buy.reason, "rate");
+});
+
 test("per-minute caps are enforced: general, writes, helpdesk", () => {
   let t = 5_000_000;
   const cfg = { minIntervalMs: 0, ratePerMin: 10, writePerMin: 5, helpdeskPerMin: 2, windowMs: 60000 };

@@ -98,6 +98,13 @@ export function clientAddress(req, list = trustedProxies()) {
   return peer;
 }
 
+/**
+ * SI stream pictures are not API calls. GET and HEAD of /api/1984/stream/file/
+ * are video byte ranges and are not counted. The shelf, the quote, and the open
+ * link skip the minimum gap so a title can load, and they still count toward
+ * the per-minute cap. A buy stays on the normal gap and the write cap.
+ */
+
 export function limitConfig(env = process.env) {
   return {
     minIntervalMs: envInt(env, "SIXPACK_MIN_INTERVAL_MS", 200),
@@ -141,6 +148,11 @@ export function createLimiter(config = limitConfig(), now = () => Date.now()) {
   }
 
   function check(ip, { method = "GET", pathname = "" } = {}) {
+    const raw = String(pathname || "");
+    const route = raw.length > 1 && raw.endsWith("/") ? raw.slice(0, -1) : raw;
+    const read = method === "GET" || method === "HEAD";
+    const stream = route === "/api/1984/stream" || route.startsWith("/api/1984/stream/");
+    if (read && route.startsWith("/api/1984/stream/file/")) return { ok: true };
     const t = now();
     const key = canonicalIp(ip) || normalizeIp(ip) || "unknown";
     sweep(t, rows.size >= maxRows);
@@ -153,7 +165,8 @@ export function createLimiter(config = limitConfig(), now = () => Date.now()) {
       rows.set(key, r);
     }
     r.seen = t;
-    if (config.minIntervalMs > 0 && r.last && t - r.last < config.minIntervalMs) {
+    const gap = !(read && stream);
+    if (gap && config.minIntervalMs > 0 && r.last && t - r.last < config.minIntervalMs) {
       return { ok: false, reason: "interval", retryAfterMs: config.minIntervalMs - (t - r.last) };
     }
     r.last = t;
@@ -162,8 +175,7 @@ export function createLimiter(config = limitConfig(), now = () => Date.now()) {
     r.writes = within(r.writes);
     r.helpdesk = within(r.helpdesk);
     const isWrite = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
-    const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-    const isHelpdesk = isWrite && path === "/api/grok";
+    const isHelpdesk = isWrite && route === "/api/grok";
     const retry = (arr, span) => Math.max(1, span - (t - arr[0]));
     if (r.all.length >= config.ratePerMin) return { ok: false, reason: "rate", retryAfterMs: retry(r.all, windowMs) };
     if (isWrite && r.writes.length >= config.writePerMin) {
