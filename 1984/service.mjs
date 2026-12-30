@@ -220,7 +220,16 @@ export function create1984Service(deps) {
 
   function limit(ip) {
     const now = deps.now();
-    const row = hits.get(ip) || { n: 0, t: now };
+    if (hits.size > 512) {
+      for (const [key, old] of hits) {
+        if (now - old.t > ACTION_WINDOW_MS) hits.delete(key);
+      }
+    }
+    let row = hits.get(ip);
+    if (!row) {
+      if (hits.size >= 4096) throw new Error(`Slow down. The square allows ${ACTION_CAP} actions a minute.`);
+      row = { n: 0, t: now };
+    }
     if (now - row.t > ACTION_WINDOW_MS) {
       row.n = 0;
       row.t = now;

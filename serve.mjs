@@ -125,6 +125,7 @@ function limitApi(req, res, url) {
   }
   res.writeHead(429, headers);
   res.end(JSON.stringify({ ok: false, error: "Slow down. Too many requests from this address." }));
+  req.resume();
   return true;
 }
 

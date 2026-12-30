@@ -1,22 +1,28 @@
 /** Public desk gates. No keys. No seeds in logs. */
 
-import { ACTION_CAP, ACTION_WINDOW_MS } from "../1984/action-cap.mjs";
+import { ACTION_WINDOW_MS } from "../1984/action-cap.mjs";
 
 export const MAX_QUESTION = 4000;
 export const MAX_HISTORY = 16;
 export const MAX_HISTORY_CHARS = 12000;
 export const RATE_WINDOW_MS = ACTION_WINDOW_MS;
-function envInt(name, fallback) {
+function envInt(name, fallback, min = 0) {
   const raw = process.env[name];
   if (raw === undefined || String(raw).trim() === "") return fallback;
   const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+  return Number.isFinite(n) && n >= min ? Math.floor(n) : fallback;
 }
 
 /** Helpdesk questions per address per rolling minute. Was ACTION_CAP (10,000). */
 export const RATE_MAX = envInt("SIXPACK_HELPDESK_PER_MIN", 20);
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const DAY_MAX = ACTION_CAP;
+/**
+ * Helpdesk questions per address per rolling day.
+ * Own setting: not SIXPACK_ACTION_CAP and not the per-minute cap.
+ * The minute list used to be reused for this check, so a day was never counted.
+ */
+export const DAY_MAX = envInt("SIXPACK_HELPDESK_PER_DAY", 120, 1);
+const MAX_HITS = 4096;
 /** Minimum gap between two helpdesk questions from one address. Was 0. */
 export const MIN_INTERVAL_MS = envInt("SIXPACK_MIN_INTERVAL_MS", 200);
 
@@ -35,6 +41,16 @@ const PRICE_REPLIES = [
 ];
 
 const hits = new Map();
+let lastHitSweep = 0;
+
+function sweepHits(now) {
+  if (now - lastHitSweep < RATE_WINDOW_MS && hits.size < MAX_HITS) return;
+  lastHitSweep = now;
+  for (const [key, row] of hits) {
+    const newest = row.last || 0;
+    if (!newest || now - newest >= DAY_MS) hits.delete(key);
+  }
+}
 
 export function normalizeIp(ip) {
   let s = String(ip || "").trim();
@@ -80,13 +96,21 @@ export function clipHistory(history) {
 }
 
 function takeHits(ip, now) {
+  sweepHits(now);
   const key = normalizeIp(ip);
   let row = hits.get(key);
   if (!row) {
-    row = { times: [], last: 0 };
+    if (hits.size >= MAX_HITS) {
+      const err = new Error("Slow down. One question at a time.");
+      err.code = "RATE";
+      err.retryAfterMs = RATE_WINDOW_MS;
+      throw err;
+    }
+    row = { times: [], day: [], last: 0 };
     hits.set(key, row);
   }
   row.times = row.times.filter((t) => now - t < RATE_WINDOW_MS);
+  row.day = (row.day || []).filter((t) => now - t < DAY_MS);
   return row;
 }
 
@@ -128,13 +152,14 @@ export function gateUserText(text, ip, now = Date.now()) {
     err.retryAfterMs = RATE_WINDOW_MS - (now - recent[0]);
     throw err;
   }
-  if (row.times.length >= DAY_MAX) {
+  if (row.day.length >= DAY_MAX) {
     const err = new Error("Daily cap. Come back tomorrow, or read kaspaexplained.com/start-here.");
     err.code = "RATE";
-    err.retryAfterMs = DAY_MS - (now - row.times[0]);
+    err.retryAfterMs = Math.max(1, DAY_MS - (now - row.day[0]));
     throw err;
   }
   row.times.push(now);
+  row.day.push(now);
   row.last = now;
   return {
     question: q,

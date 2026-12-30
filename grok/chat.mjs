@@ -282,6 +282,7 @@ async function streamXai({ question, history, jail, onDelta, onStatus, onThink, 
 }
 
 export async function handleGrokChat(req, res, body, ip, headers) {
+  const gated = gateUserText(body?.q ?? body?.question ?? "", ip);
   res.writeHead(200, {
     ...headers,
     "content-type": "text/event-stream; charset=utf-8",
@@ -304,7 +305,6 @@ export async function handleGrokChat(req, res, body, ip, headers) {
     stopBeat();
   });
   try {
-    const gated = gateUserText(body?.q ?? body?.question ?? "", ip);
     if (gated.price) {
       const text = priceReply();
       sse(res, { type: "status", id: "price", text: "Price question. No search, no forecast. One dry decline." });
@@ -360,6 +360,8 @@ export function handleGrokError(res, err, headers) {
   const code = err.code || "ERR";
   const status = code === "NOKEY" ? 503 : statusFor(code);
   const body = JSON.stringify({ error: err.message || String(err), code });
-  res.writeHead(status, { ...headers, "content-type": "application/json; charset=utf-8" });
+  const extra = { ...headers, "content-type": "application/json; charset=utf-8" };
+  if (err.retryAfterMs) extra["retry-after"] = String(Math.max(1, Math.ceil(err.retryAfterMs / 1000)));
+  res.writeHead(status, extra);
   res.end(body);
 }

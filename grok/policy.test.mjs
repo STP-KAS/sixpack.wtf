@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gateUserText, isPricePrimary, looksLikeSeed, clipHistory } from "./policy.mjs";
+import { DAY_MAX, DAY_MS, gateUserText, isPricePrimary, looksLikeSeed, clipHistory } from "./policy.mjs";
 
 test("price-only questions are primary", () => {
   assert.equal(isPricePrimary("what is the kaspa price"), true);
@@ -27,6 +27,19 @@ test("seeds are blocked and not echoed", () => {
 test("empty and huge questions fail", () => {
   assert.throws(() => gateUserText("  ", "1.1.1.1"), /Ask a question/);
   assert.throws(() => gateUserText("x".repeat(5000), "1.1.1.1"), /too long/);
+});
+
+test("helpdesk daily cap counts a day, not one minute", () => {
+  let now = 1_700_000_000_000;
+  const ip = "203.0.113.44";
+  for (let i = 0; i < DAY_MAX; i++) {
+    now += 60_000;
+    gateUserText("How does GHOSTDAG order blocks?", ip, now);
+  }
+  now += 60_000;
+  assert.throws(() => gateUserText("How does GHOSTDAG order blocks?", ip, now), /Daily cap/);
+  now += DAY_MS;
+  gateUserText("How does GHOSTDAG order blocks?", ip, now);
 });
 
 test("history clips seeds", () => {

@@ -46,15 +46,48 @@ test("a trusted loopback tunnel hop supplies the client address", () => {
   // Rightmost untrusted entry wins, so a client-prepended value is not used.
   assert.equal(clientAddress(req("127.0.0.1", { "x-forwarded-for": SPOOF + ", " + CLIENT_B }), list), CLIENT_B);
   assert.equal(clientAddress(req("127.0.0.1", {}), list), "127.0.0.1");
+  // IPv4-mapped loopback is the same trusted hop Node reports on a dual-stack socket.
+  assert.equal(clientAddress(req("::ffff:127.0.0.1", { "cf-connecting-ip": CLIENT_A }), list), CLIENT_A);
+  assert.equal(clientAddress(req("::ffff:127.0.0.1", { "x-forwarded-for": CLIENT_B }), list), CLIENT_B);
 });
 
-test("default limits are 200 ms, 120/min, 60 writes/min, 20 helpdesk/min", () => {
-  assert.deepEqual(limitConfig({}), { minIntervalMs: 200, ratePerMin: 120, writePerMin: 60, helpdeskPerMin: 20, windowMs: 60000 });
-  const cfg = limitConfig({ SIXPACK_MIN_INTERVAL_MS: "50", SIXPACK_RATE_PER_MIN: "10", SIXPACK_WRITE_PER_MIN: "5", SIXPACK_HELPDESK_PER_MIN: "2" });
+test("a forwarded header cannot mint a new identity", () => {
+  const list = trustedProxies({});
+  assert.equal(clientAddress(req("127.0.0.1", { "cf-connecting-ip": "not-an-ip" }), list), "127.0.0.1");
+  assert.equal(
+    clientAddress(req("127.0.0.1", { "cf-connecting-ip": SPOOF + ", " + CLIENT_A, "x-forwarded-for": CLIENT_B }), list),
+    "127.0.0.1"
+  );
+  assert.equal(clientAddress(req("127.0.0.1", { "cf-connecting-ip": "::ffff:127.0.0.1" }), list), "127.0.0.1");
+  // A trailing loopback hop must not uncover the client-chosen entry to its left.
+  assert.equal(clientAddress(req("127.0.0.1", { "x-forwarded-for": SPOOF + ", 127.0.0.1" }), list), "127.0.0.1");
+  assert.equal(clientAddress(req("127.0.0.1", { "x-forwarded-for": SPOOF + ", ::ffff:127.0.0.1" }), list), "127.0.0.1");
+  assert.equal(clientAddress(req("::ffff:127.0.0.1", { "x-forwarded-for": "127.999.1.1" }), list), "127.0.0.1");
+});
+
+test("default limits are 200 ms, 120/min, 60 writes/min, 20 helpdesk/min, 120 helpdesk/day", () => {
+  assert.deepEqual(limitConfig({}), {
+    minIntervalMs: 200,
+    ratePerMin: 120,
+    writePerMin: 60,
+    helpdeskPerMin: 20,
+    helpdeskPerDay: 120,
+    windowMs: 60000,
+    dayMs: 86400000,
+    maxRows: 4096,
+  });
+  const cfg = limitConfig({
+    SIXPACK_MIN_INTERVAL_MS: "50",
+    SIXPACK_RATE_PER_MIN: "10",
+    SIXPACK_WRITE_PER_MIN: "5",
+    SIXPACK_HELPDESK_PER_MIN: "2",
+    SIXPACK_HELPDESK_PER_DAY: "9",
+  });
   assert.equal(cfg.minIntervalMs, 50);
   assert.equal(cfg.ratePerMin, 10);
   assert.equal(cfg.writePerMin, 5);
   assert.equal(cfg.helpdeskPerMin, 2);
+  assert.equal(cfg.helpdeskPerDay, 9);
 });
 
 test("minimum gap between requests is enforced per client", () => {
@@ -106,6 +139,58 @@ test("per-minute caps are enforced: general, writes, helpdesk", () => {
   assert.equal(hOver.reason, "helpdesk");
 });
 
+test("helpdesk daily cap is its own day window", () => {
+  let t = 8_000_000;
+  const lim = createLimiter(
+    {
+      minIntervalMs: 0,
+      ratePerMin: 100,
+      writePerMin: 100,
+      helpdeskPerMin: 5,
+      helpdeskPerDay: 3,
+      windowMs: 60000,
+      dayMs: 86400000,
+      maxRows: 100,
+    },
+    () => t
+  );
+  for (let i = 0; i < 3; i++) {
+    t += 60000;
+    assert.equal(lim.check(CLIENT_A, { method: "POST", pathname: "/api/grok" }).ok, true, "day " + i);
+  }
+  t += 60000;
+  const over = lim.check(CLIENT_A, { method: "POST", pathname: "/api/grok" });
+  assert.equal(over.ok, false);
+  assert.equal(over.reason, "helpdesk-day");
+  t += 86400000;
+  assert.equal(lim.check(CLIENT_A, { method: "POST", pathname: "/api/grok" }).ok, true);
+});
+
+test("per-address maps evict idle rows and refuse to grow without a bound", () => {
+  let t = 9_000_000;
+  const lim = createLimiter(
+    {
+      minIntervalMs: 0,
+      ratePerMin: 10,
+      writePerMin: 10,
+      helpdeskPerMin: 10,
+      helpdeskPerDay: 10,
+      windowMs: 1000,
+      dayMs: 1000,
+      maxRows: 2,
+    },
+    () => t
+  );
+  assert.equal(lim.check("192.0.2.1", { method: "GET", pathname: "/api/1984" }).ok, true);
+  assert.equal(lim.check("192.0.2.2", { method: "GET", pathname: "/api/1984" }).ok, true);
+  const blocked = lim.check("192.0.2.3", { method: "GET", pathname: "/api/1984" });
+  assert.equal(blocked.ok, false);
+  assert.equal(lim.size(), 2);
+  t += 1001;
+  assert.equal(lim.check("192.0.2.3", { method: "GET", pathname: "/api/1984" }).ok, true);
+  assert.equal(lim.size(), 1);
+});
+
 test("CORS does not allow arbitrary disposable tunnel origins by default", () => {
   for (const origin of ["https://abc-def.trycloudflare.com", "https://xyz.loca.lt", "https://abc123.lhr.life"]) {
     const h = grokCors({ headers: { origin } });
@@ -149,10 +234,17 @@ test("live local server: spoofed header ignored, gap and cap enforced", async ()
   try {
     await waitFor(base + "/grok.html");
     // Peer is loopback but no proxy is trusted: spoofed headers must not split the bucket.
-    const a = await fetch(base + "/api/grok", { headers: { "x-forwarded-for": CLIENT_A } });
+    const a = await fetch(base + "/api/grok", {
+      headers: { origin: "https://sixpack.wtf", "x-forwarded-for": CLIENT_A },
+    });
     assert.equal(a.status, 200);
-    const b = await fetch(base + "/api/grok", { headers: { "x-forwarded-for": CLIENT_B, "cf-connecting-ip": SPOOF } });
+    assert.equal(a.headers.get("access-control-allow-origin"), "https://sixpack.wtf");
+    const b = await fetch(base + "/api/grok", {
+      headers: { origin: "https://sixpack.wtf", "x-forwarded-for": CLIENT_B, "cf-connecting-ip": SPOOF },
+    });
     assert.equal(b.status, 429, "second request inside the minimum gap is refused");
+    assert.equal(b.headers.get("access-control-allow-origin"), "https://sixpack.wtf");
+    assert.match(b.headers.get("retry-after") || "", /^[1-9]/);
     await new Promise((r) => setTimeout(r, 350));
     const c = await fetch(base + "/api/grok", { headers: { "x-forwarded-for": SPOOF } });
     assert.equal(c.status, 200);
