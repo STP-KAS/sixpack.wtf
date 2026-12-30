@@ -4,11 +4,11 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeIp } from "./faucet/policy.mjs";
 import { handleGrokRequest } from "./grok/http.mjs";
 import { handle1984Request, service1984 } from "./1984/service.mjs";
 import { handleRevisitedRequest } from "./revisited/desk.mjs";
 import { pipeVideo } from "./1984/stream-file.mjs";
+import { clientAddress, createLimiter, isExtraCorsOrigin, trustedProxies } from "./server-limits.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 4020);
@@ -46,9 +46,7 @@ function allowOrigin(req) {
     origin === "http://localhost:4021" ||
     origin === "https://sixpack.wtf" ||
     origin === "https://www.sixpack.wtf" ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.loca\.lt$/.test(origin)) ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9]+\.lhr\.life$/.test(origin))
+    isExtraCorsOrigin(origin)
     ? origin
     : "";
 }
@@ -104,15 +102,38 @@ function serveStreamFile(req, res, url) {
   pipeVideo(req, res, filePath, cors);
 }
 
+const TRUSTED_PROXIES = trustedProxies();
+const limiter = createLimiter();
+
 function clientIp(req) {
-  const x = req.headers["x-forwarded-for"];
-  if (typeof x === "string" && x.trim()) return normalizeIp(x.split(",")[0]);
-  return normalizeIp(req.socket?.remoteAddress || "unknown");
+  return clientAddress(req, TRUSTED_PROXIES);
+}
+
+function limitApi(req, res, url) {
+  if (req.method === "OPTIONS") return false;
+  const verdict = limiter.check(clientIp(req), { method: req.method, pathname: url.pathname });
+  if (verdict.ok) return false;
+  const allow = allowOrigin(req);
+  const headers = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "retry-after": String(Math.max(1, Math.ceil(verdict.retryAfterMs / 1000))),
+  };
+  if (allow) {
+    headers["access-control-allow-origin"] = allow;
+    headers.vary = "Origin";
+  }
+  res.writeHead(429, headers);
+  res.end(JSON.stringify({ ok: false, error: "Slow down. Too many requests from this address." }));
+  return true;
 }
 
 http
   .createServer((req, res) => {
     const url = new URL(req.url ?? "/", `http://${HOST}:${PORT}`);
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname === "/ishum" || url.pathname.startsWith("/ishum/")) {
+      if (limitApi(req, res, url)) return;
+    }
     if (url.pathname.startsWith("/api/1984/stream/file/")) {
       serveStreamFile(req, res, url);
       return;

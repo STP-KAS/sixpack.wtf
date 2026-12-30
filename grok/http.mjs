@@ -1,5 +1,6 @@
 import { grokHealth, handleGrokChat, handleGrokError, recordGrokFeedback } from "./chat.mjs";
 import { normalizeIp } from "./policy.mjs";
+import { isExtraCorsOrigin } from "../server-limits.mjs";
 
 export function grokCors(req) {
   const origin = req.headers.origin;
@@ -10,9 +11,7 @@ export function grokCors(req) {
     origin === "http://localhost:4021" ||
     origin === "https://sixpack.wtf" ||
     origin === "https://www.sixpack.wtf" ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.loca\.lt$/.test(origin)) ||
-    (typeof origin === "string" && /^https:\/\/[a-z0-9]+\.lhr\.life$/.test(origin))
+    isExtraCorsOrigin(origin)
       ? origin
       : "";
   const headers = {
